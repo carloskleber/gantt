@@ -143,6 +143,7 @@ ScheduleResult schedule(Project& p) {
         Task& t = p.tasks[s];
         const int d = t.duration;
         Day es = p.start;
+        bool fromFinish = false;
         if (t.snet && *t.snet > es) es = *t.snet;
         for (int k = predStart[s]; k < predStart[s + 1]; ++k) {
             const Edge& e = edges[predList[k]];
@@ -155,8 +156,12 @@ ScheduleResult schedule(Project& p) {
                 case LinkType::FF: c = pt.ef + e.lag - d; break;
                 case LinkType::SF: c = pt.es + e.lag - d; break;
             }
-            if (c > es) es = c;
+            if (c > es || (c == es && !fromFinish && (e.type == LinkType::FS || e.type == LinkType::FF))) {
+                fromFinish = e.type == LinkType::FS || e.type == LinkType::FF;
+                es = c;
+            }
         }
+        t.msEnd = fromFinish;
         t.es = es;
         t.ef = es + d;
         done[s] = true;

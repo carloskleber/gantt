@@ -88,7 +88,11 @@ TEST_CASE("CPM: TI com defasagem e marco") {
     CHECK(p.finish == S + 17);
     for (auto& t : p.tasks) CHECK(t.critical && t.totalFloat == 0);
     CHECK(p.tasks[1].displayFinish() == S + 16);
-    CHECK(p.tasks[2].displayFinish() == S + 17);
+    CHECK(p.tasks[2].displayStart() == S + 16);   // marco no fim do dia da predecessora
+    CHECK(p.tasks[2].displayFinish() == S + 16);
+    Project q = proj({ mk(1, 0), mk(2, 3, { { 1, LinkType::SS, 0 } }) });
+    schedule(q);
+    CHECK(q.tasks[0].displayStart() == q.start);   // marco sem predecessora: início do dia
 }
 
 TEST_CASE("CPM: II, TT, IT e antecipação") {

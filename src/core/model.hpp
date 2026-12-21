@@ -37,12 +37,14 @@ struct Task {
     bool summary = false;
     bool inCycle = false;
     uint8_t pctCalc = 0;               // % exibido (média ponderada em resumos)
+    bool msEnd = false;                // marco preso ao término de uma predecessora (exibe o dia anterior)
 
     bool isMilestone() const { return !summary && duration == 0; }
     int32_t displayDuration() const { return summary ? ef - es : duration; }
-    Day displayStart() const { return es; }
+    // Marco após TI/TT fica no fim do dia da predecessora, como no MS Project.
+    Day displayStart() const { return (isMilestone() && msEnd) ? es - 1 : es; }
     // Último dia de trabalho (inclusivo), como no MS Project; marco mostra o próprio dia.
-    Day displayFinish() const { return ef > es ? ef - 1 : es; }
+    Day displayFinish() const { return ef > es ? ef - 1 : displayStart(); }
 };
 
 enum class Paper : uint8_t { A4, A3, Letter };
