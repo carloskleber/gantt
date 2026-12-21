@@ -1,0 +1,204 @@
+#pragma code_page(65001)
+#include <windows.h>
+#include "resource.h"
+
+LANGUAGE LANG_PORTUGUESE, SUBLANG_PORTUGUESE_BRAZILIAN
+
+IDI_APP ICON "gantt.ico"
+1 24 "gantt.manifest"
+
+IDM_MAIN MENU
+BEGIN
+    POPUP "&Arquivo"
+    BEGIN
+        MENUITEM "&Novo\tCtrl+N",                 ID_FILE_NEW
+        MENUITEM "&Abrir...\tCtrl+O",              ID_FILE_OPEN
+        MENUITEM "&Salvar\tCtrl+S",                ID_FILE_SAVE
+        MENUITEM "Salvar &como...",                ID_FILE_SAVEAS
+        MENUITEM SEPARATOR
+        MENUITEM "Configurar &página...",          ID_FILE_PAGESETUP
+        MENUITEM "&Visualizar impressão...",       ID_FILE_PREVIEW
+        MENUITEM "&Imprimir...\tCtrl+P",           ID_FILE_PRINT
+        MENUITEM SEPARATOR
+        MENUITEM "(sem arquivos recentes)",        ID_FILE_RECENT, GRAYED
+        MENUITEM SEPARATOR
+        MENUITEM "Sai&r",                          ID_FILE_EXIT
+    END
+    POPUP "&Editar"
+    BEGIN
+        MENUITEM "&Desfazer\tCtrl+Z",              ID_EDIT_UNDO
+        MENUITEM "&Refazer\tCtrl+Y",               ID_EDIT_REDO
+        MENUITEM SEPARATOR
+        MENUITEM "&Editar célula\tF2",             ID_EDIT_CELL
+    END
+    POPUP "&Tarefa"
+    BEGIN
+        MENUITEM "&Inserir tarefa\tIns",           ID_TASK_INSERT
+        MENUITEM "&Excluir tarefa\tDel",           ID_TASK_DELETE
+        MENUITEM SEPARATOR
+        MENUITEM "&Recuar (rebaixar)\tAlt+Shift+→", ID_TASK_INDENT
+        MENUITEM "&Avançar (elevar)\tAlt+Shift+←", ID_TASK_OUTDENT
+        MENUITEM "Mover para &cima\tAlt+Shift+↑",  ID_TASK_UP
+        MENUITEM "Mover para &baixo\tAlt+Shift+↓", ID_TASK_DOWN
+        MENUITEM SEPARATOR
+        MENUITEM "In&formações da tarefa...\tShift+F2", ID_TASK_INFO
+        MENUITEM "Ir para a &barra\tCtrl+Shift+F5",  ID_TASK_GOTO
+    END
+    POPUP "E&xibir"
+    BEGIN
+        MENUITEM "Caminho &crítico",               ID_VIEW_CRITICAL
+        MENUITEM "&Linha de base",                 ID_VIEW_BASELINE
+        MENUITEM "&Vínculos",                      ID_VIEW_LINKS
+        MENUITEM SEPARATOR
+        MENUITEM "&Aumentar zoom\tCtrl++",         ID_VIEW_ZOOMIN
+        MENUITEM "&Diminuir zoom\tCtrl+-",         ID_VIEW_ZOOMOUT
+        MENUITEM SEPARATOR
+        POPUP "C&olunas"
+        BEGIN
+            MENUITEM "UID",                        1311
+            MENUITEM "Duração",                    1313
+            MENUITEM "Início",                     1314
+            MENUITEM "Término",                    1315
+            MENUITEM "Predecessoras",              1316
+            MENUITEM "% concluído",                1317
+            MENUITEM "Folga total",                1318
+            MENUITEM "Início LB",                  1319
+            MENUITEM "Término LB",                 1320
+            MENUITEM "Variação",                   1321
+        END
+    END
+    POPUP "&Projeto"
+    BEGIN
+        MENUITEM "&Propriedades do projeto...",    ID_PROJ_PROPS
+        MENUITEM SEPARATOR
+        MENUITEM "&Definir linha de base",         ID_PROJ_SETBL
+        MENUITEM "&Limpar linha de base",          ID_PROJ_CLEARBL
+    END
+    POPUP "Aj&uda"
+    BEGIN
+        MENUITEM "&Sobre o Gantt...",              ID_HELP_ABOUT
+    END
+END
+
+IDA_MAIN ACCELERATORS
+BEGIN
+    "N",        ID_FILE_NEW,      VIRTKEY, CONTROL
+    "O",        ID_FILE_OPEN,     VIRTKEY, CONTROL
+    "S",        ID_FILE_SAVE,     VIRTKEY, CONTROL
+    "P",        ID_FILE_PRINT,    VIRTKEY, CONTROL
+    "Z",        ID_EDIT_UNDO,     VIRTKEY, CONTROL
+    "Y",        ID_EDIT_REDO,     VIRTKEY, CONTROL
+    VK_F2,      ID_EDIT_CELL,     VIRTKEY
+    VK_F2,      ID_TASK_INFO,     VIRTKEY, SHIFT
+    VK_F5,      ID_TASK_GOTO,     VIRTKEY, CONTROL, SHIFT
+    VK_INSERT,  ID_TASK_INSERT,   VIRTKEY
+    VK_DELETE,  ID_TASK_DELETE,   VIRTKEY
+    VK_RIGHT,   ID_TASK_INDENT,   VIRTKEY, ALT, SHIFT
+    VK_LEFT,    ID_TASK_OUTDENT,  VIRTKEY, ALT, SHIFT
+    VK_UP,      ID_TASK_UP,       VIRTKEY, ALT, SHIFT
+    VK_DOWN,    ID_TASK_DOWN,     VIRTKEY, ALT, SHIFT
+    VK_ADD,     ID_VIEW_ZOOMIN,   VIRTKEY, CONTROL
+    VK_SUBTRACT,ID_VIEW_ZOOMOUT,  VIRTKEY, CONTROL
+    VK_OEM_PLUS,ID_VIEW_ZOOMIN,   VIRTKEY, CONTROL
+    VK_OEM_MINUS,ID_VIEW_ZOOMOUT, VIRTKEY, CONTROL
+END
+
+IDD_PROJECT DIALOGEX 0, 0, 260, 132
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Propriedades do projeto"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "Nome do projeto:", -1, 8, 10, 100, 9
+    EDITTEXT        IDC_NAME, 8, 20, 244, 13, ES_AUTOHSCROLL
+    LTEXT           "Cliente:", -1, 8, 38, 100, 9
+    EDITTEXT        IDC_CLIENT, 8, 48, 244, 13, ES_AUTOHSCROLL
+    LTEXT           "Início do projeto (dd/mm/aaaa):", -1, 8, 66, 120, 9
+    EDITTEXT        IDC_START, 8, 76, 116, 13, ES_AUTOHSCROLL
+    LTEXT           "Data de status (vazio = nenhuma):", -1, 136, 66, 120, 9
+    EDITTEXT        IDC_STATUS, 136, 76, 116, 13, ES_AUTOHSCROLL
+    DEFPUSHBUTTON   "OK", IDOK, 148, 108, 50, 15
+    PUSHBUTTON      "Cancelar", IDCANCEL, 202, 108, 50, 15
+END
+
+IDD_TASK DIALOGEX 0, 0, 300, 206
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Informações da tarefa"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "", IDC_INFO, 8, 6, 284, 18
+    LTEXT           "Nome:", -1, 8, 28, 100, 9
+    EDITTEXT        IDC_NAME, 8, 38, 284, 13, ES_AUTOHSCROLL
+    LTEXT           "Duração (dias, 0 = marco):", -1, 8, 56, 96, 9
+    EDITTEXT        IDC_DURATION, 8, 66, 88, 13, ES_AUTOHSCROLL
+    LTEXT           "Não iniciar antes de:", -1, 104, 56, 96, 9
+    EDITTEXT        IDC_SNET, 104, 66, 88, 13, ES_AUTOHSCROLL
+    LTEXT           "% concluído:", -1, 200, 56, 90, 9
+    EDITTEXT        IDC_PCT, 200, 66, 92, 13, ES_AUTOHSCROLL
+    LTEXT           "Predecessoras (ex.: 3; 5II+2d; 7TT-1d):", -1, 8, 84, 200, 9
+    EDITTEXT        IDC_PREDS, 8, 94, 284, 13, ES_AUTOHSCROLL
+    LTEXT           "Notas:", -1, 8, 112, 100, 9
+    EDITTEXT        IDC_NOTES, 8, 122, 284, 56, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL
+    DEFPUSHBUTTON   "OK", IDOK, 188, 184, 50, 15
+    PUSHBUTTON      "Cancelar", IDCANCEL, 242, 184, 50, 15
+END
+
+IDD_PAGESETUP DIALOGEX 0, 0, 300, 236
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Configurar página"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "Papel:", -1, 8, 10, 40, 9
+    COMBOBOX        IDC_PAPER, 48, 8, 80, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTORADIOBUTTON "Paisagem", IDC_LANDSCAPE, 148, 9, 60, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Retrato", IDC_PORTRAIT, 212, 9, 60, 10
+    AUTOCHECKBOX    "Ajustar a", IDC_FIT, 8, 30, 42, 10, WS_GROUP | WS_TABSTOP
+    EDITTEXT        IDC_PAGESWIDE, 52, 28, 24, 13, ES_NUMBER
+    LTEXT           "página(s) de largura (desmarcado: escala 100%)", -1, 80, 30, 200, 9
+    LTEXT           "Datas impressas, de:", -1, 8, 52, 76, 9
+    EDITTEXT        IDC_FROM, 86, 50, 70, 13, ES_AUTOHSCROLL
+    LTEXT           "até:", -1, 164, 52, 18, 9
+    EDITTEXT        IDC_TO, 184, 50, 70, 13, ES_AUTOHSCROLL
+    LTEXT           "(vazio = projeto inteiro)", -1, 8, 66, 200, 9
+    GROUPBOX        "Colunas da tabela", -1, 8, 80, 284, 82
+    AUTOCHECKBOX    "Nº", IDC_COL0+0, 16, 92, 120, 10
+    AUTOCHECKBOX    "UID", IDC_COL0+1, 16, 104, 120, 10
+    AUTOCHECKBOX    "Nome da tarefa", IDC_COL0+2, 16, 116, 120, 10
+    AUTOCHECKBOX    "Duração", IDC_COL0+3, 16, 128, 120, 10
+    AUTOCHECKBOX    "Início", IDC_COL0+4, 16, 140, 120, 10
+    AUTOCHECKBOX    "Término", IDC_COL0+5, 16, 152, 120, 10
+    AUTOCHECKBOX    "Predecessoras", IDC_COL0+6, 152, 92, 120, 10
+    AUTOCHECKBOX    "% concluído", IDC_COL0+7, 152, 104, 120, 10
+    AUTOCHECKBOX    "Folga total", IDC_COL0+8, 152, 116, 120, 10
+    AUTOCHECKBOX    "Início LB", IDC_COL0+9, 152, 128, 120, 10
+    AUTOCHECKBOX    "Término LB", IDC_COL0+10, 152, 140, 120, 10
+    AUTOCHECKBOX    "Variação", IDC_COL0+11, 152, 152, 120, 10
+    GROUPBOX        "Gráfico", -1, 8, 168, 284, 36
+    AUTOCHECKBOX    "Caminho crítico em vermelho", IDC_SHOWCRIT, 16, 182, 110, 10
+    AUTOCHECKBOX    "Linha de base", IDC_SHOWBL, 130, 182, 70, 10
+    AUTOCHECKBOX    "Vínculos", IDC_SHOWLINKS, 210, 182, 70, 10
+    DEFPUSHBUTTON   "OK", IDOK, 188, 214, 50, 15
+    PUSHBUTTON      "Cancelar", IDCANCEL, 242, 214, 50, 15
+END
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041604B0"
+        BEGIN
+            VALUE "FileDescription", "Gantt - cronogramas e gráficos de Gantt"
+            VALUE "FileVersion", "0.1.0"
+            VALUE "ProductName", "Gantt"
+            VALUE "ProductVersion", "0.1.0"
+            VALUE "LegalCopyright", "Licença MIT"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0416, 1200
+    END
+END
