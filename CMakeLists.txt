@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(gantt VERSION 0.1.0 LANGUAGES CXX)
+project(gantt VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,6 +22,9 @@ add_library(gantt_core STATIC
   src/core/gantt_file.cpp
   src/core/history.cpp
   src/core/edit.cpp
+  src/core/resources.cpp
+  src/core/xml.cpp
+  src/core/mspdi.cpp
 )
 target_include_directories(gantt_core PUBLIC src)
 
@@ -39,7 +42,7 @@ target_compile_options(gantt_core PRIVATE ${GANTT_CXX_FLAGS})
 # ---------------------------------------------------------------- testes
 if(GANTT_TESTS)
   enable_testing()
-  add_executable(gantt_tests tests/test_main.cpp tests/test_core.cpp)
+  add_executable(gantt_tests tests/test_main.cpp tests/test_core.cpp tests/test_mspdi.cpp)
   target_link_libraries(gantt_tests PRIVATE gantt_core)
   target_compile_options(gantt_tests PRIVATE ${GANTT_CXX_FLAGS})
   if(MSVC)
@@ -60,7 +63,7 @@ if(WIN32)
     src/win/config.cpp
     src/res/gantt.rc
   )
-  target_link_libraries(gantt PRIVATE gantt_core user32 gdi32 comctl32 comdlg32 shell32 ole32)
+  target_link_libraries(gantt PRIVATE gantt_core user32 gdi32 comctl32 comdlg32 shell32 ole32 winspool)
   target_compile_options(gantt PRIVATE ${GANTT_CXX_FLAGS})
   target_compile_definitions(gantt PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
   if(MSVC)

@@ -18,6 +18,7 @@ public:
     void clear();
     // Controle de "alterado desde o último salvamento".
     void markSaved() { savedVersion_ = version_; }
+    void markDirty() { savedVersion_ = -1; }      // documento sem arquivo correspondente (importado)
     bool isDirty() const { return version_ != savedVersion_; }
 private:
     struct Entry { Project p; long long version; };

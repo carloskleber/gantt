@@ -22,12 +22,13 @@ struct App {
     std::wstring path;                 // vazio = documento novo
 
     // Exibição (salvo em config.ini)
-    std::vector<Col> cols { Col::Row, Col::Name, Col::Duration, Col::Start, Col::Finish, Col::Preds, Col::Pct };
-    int colWidth[static_cast<int>(Col::Count)] = { 36, 40, 240, 60, 84, 84, 96, 60, 70, 84, 84, 70 };   // px a 96 DPI
+    std::vector<Col> cols { Col::Row, Col::Name, Col::Duration, Col::Start, Col::Finish, Col::Preds, Col::Resources, Col::Pct };
+    int colWidth[static_cast<int>(Col::Count)] = { 36, 40, 240, 60, 84, 84, 96, 130, 60, 70, 84, 84, 70 };   // px a 96 DPI
     int zoom = 5;                      // índice em kZoomLevels
     bool showCritical = true;
     bool showBaseline = true;
     bool showLinks = true;
+    bool showResources = true;
     int splitter = 560;                // largura da grade, px a 96 DPI
     std::vector<std::wstring> recent;
 
@@ -38,6 +39,7 @@ struct App {
     int chartScrollDay = 0;            // dia no canto esquerdo do gráfico
 
     std::wstring lastError;
+    bool quiet = false;                // linha de comando: sem mensagens na tela
 
     int selFirst() const { return curRow < anchorRow ? curRow : anchorRow; }
     int selLast()  const { return curRow > anchorRow ? curRow : anchorRow; }

@@ -28,10 +28,12 @@ bool tryEdit(const std::function<bool(Project&)>& fn);
 bool projectDialog(HWND owner);
 bool taskDialog(HWND owner, int row);
 bool pageSetupDialog(HWND owner);
+bool resourcesDialog(HWND owner);
 
 // Impressão (print.cpp)
 void showPreview(HWND owner);
 void printProject(HWND owner);
+bool printToPdf(const std::wstring& output);   // sem diálogos
 
 // Configuração (config.cpp)
 void loadConfig();

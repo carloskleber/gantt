@@ -1,4 +1,4 @@
-// Preferências em %APPDATA%\Gantt\config.ini (nunca no registro, para o programa continuar portátil).
+// Preferências em %APPDATA%\GanttASAP\config.ini (nunca no registro, para o programa continuar portátil).
 #include "app.hpp"
 #include "views.hpp"
 #include "../core/text.hpp"
@@ -11,9 +11,11 @@ std::wstring iniPath() {
     wchar_t buf[MAX_PATH];
     DWORD n = GetEnvironmentVariableW(L"APPDATA", buf, MAX_PATH);
     if (n == 0 || n >= MAX_PATH) return L"";
-    std::wstring dir = std::wstring(buf) + L"\\Gantt";
+    std::wstring dir = std::wstring(buf) + L"\\GanttASAP";
     CreateDirectoryW(dir.c_str(), nullptr);
     std::wstring path = dir + L"\\config.ini";
+    // Até a versão 0.1 a pasta se chamava "Gantt": aproveita as preferências uma única vez.
+    CopyFileW((std::wstring(buf) + L"\\Gantt\\config.ini").c_str(), path.c_str(), TRUE);
     // Cria o arquivo em UTF-16 (com BOM) para o WritePrivateProfileStringW gravar acentos corretamente.
     HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h != INVALID_HANDLE_VALUE) {
@@ -46,6 +48,7 @@ void loadConfig() {
     g.showCritical = getInt(ini, L"critico", 1) != 0;
     g.showBaseline = getInt(ini, L"linha_base", 1) != 0;
     g.showLinks = getInt(ini, L"vinculos", 1) != 0;
+    g.showResources = getInt(ini, L"recursos", -1) != 0;
     g.splitter = std::max(80, getInt(ini, L"divisor", g.splitter));
     std::wstring cols = getStr(ini, L"exibicao", L"colunas");
     if (!cols.empty()) {
@@ -59,6 +62,11 @@ void loadConfig() {
             a = b + 1;
         }
         if (std::find(v.begin(), v.end(), Col::Name) == v.end()) v.insert(v.begin(), Col::Name);
+        // Preferências da 0.1 ainda não conheciam a coluna de recursos.
+        if (getInt(ini, L"recursos", -1) < 0 && std::find(v.begin(), v.end(), Col::Resources) == v.end()) {
+            auto at = std::find(v.begin(), v.end(), Col::Preds);
+            v.insert(at == v.end() ? at : at + 1, Col::Resources);
+        }
         g.cols = v;
     }
     for (int c = 0; c < static_cast<int>(Col::Count); ++c) {
@@ -80,6 +88,7 @@ void saveConfig() {
     putStr(ini, L"exibicao", L"critico", g.showCritical ? L"1" : L"0");
     putStr(ini, L"exibicao", L"linha_base", g.showBaseline ? L"1" : L"0");
     putStr(ini, L"exibicao", L"vinculos", g.showLinks ? L"1" : L"0");
+    putStr(ini, L"exibicao", L"recursos", g.showResources ? L"1" : L"0");
     putStr(ini, L"exibicao", L"divisor", toWString(g.splitter));
     std::wstring cols;
     for (size_t i = 0; i < g.cols.size(); ++i) { if (i) cols += L","; cols += colKey(g.cols[i]); }

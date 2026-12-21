@@ -1,11 +1,13 @@
-# Gantt — Software Design Document (SDD)
+# GanttASAP — Software Design Document (SDD)
+
+GanttASAP: "Gantt, As Simple As Possible". O executável continua se chamando `gantt.exe` e os arquivos, `.gantt`.
 
 | Campo | Valor |
 |---|---|
-| Versão | 0.1 (rascunho) |
+| Versão | 0.2 |
 | Data | 2026-12-21 |
 | Autor | Ck (requisitos), Claude (redação) |
-| Estado | Em revisão |
+| Estado | Vigente; descreve a v0.2 |
 
 ## 1. Introdução
 
@@ -21,9 +23,9 @@ Dentro:
 - Impressão com visualização prévia. O PDF sai pela impressora "Microsoft Print to PDF" do Windows.
 
 Fora do MVP (ver §10):
-- Importar e exportar XML do MS Project (MSPDI). É a versão 0.2.
-- Recursos, custos, calendário de dias úteis, feriados.
-- Arquivos `.mpp` binários (ver §8.4).
+- Importar XML do MS Project (MSPDI) e designar responsáveis: entraram na versão 0.2. Exportar: versão 0.3.
+- Custos, nivelamento de recursos, calendário de dias úteis, feriados.
+- Arquivos `.mpp` binários (ver §9.5).
 - Excel/CSV, interface em inglês.
 
 ### 1.3 Definições
@@ -64,10 +66,13 @@ Fora do MVP (ver §10):
 | RF-14 | Imprimir com visualização prévia: orientação, papel (A4, A3, Carta), colunas da grade a imprimir, intervalo de datas, ajuste a N páginas de largura, cabeçalho (nome do projeto, cliente, data) e rodapé (página X de Y, legenda). | MVP |
 | RF-15 | Avisar ao fechar com alterações não salvas. Arquivo recente reaberto pela linha de comando e por arrastar-soltar. | MVP |
 | RF-16 | Importar XML do MS Project (MSPDI). | 0.2 |
-| RF-17 | Exportar XML do MS Project (MSPDI). | 0.2 |
-| RF-18 | Detectar alteração externa do arquivo `.gantt` e oferecer recarregar. | 0.2 |
+| RF-17 | Exportar XML do MS Project (MSPDI). | 0.3 |
+| RF-18 | Detectar alteração externa do arquivo `.gantt` e oferecer recarregar. | 0.3 |
 | RF-19 | Logotipo do cliente/empresa no cabeçalho da impressão. | 0.3 |
-| RF-20 | Recursos e calendário de dias úteis. | Futuro |
+| RF-20 | Calendário de dias úteis; custos e nivelamento de recursos. | Futuro |
+| RF-21 | Designar responsáveis por tarefa como no MS Project: coluna "Nomes dos recursos" (`Ana;Pedro[50%]`), recurso novo criado ao digitar, lista de recursos do projeto, nomes ao lado das barras. | 0.2 |
+| RF-22 | Dependências de e para tarefas-resumo. | 0.2 |
+| RF-23 | Gerar o PDF pela linha de comando: `gantt.exe arquivo /pdf saida.pdf`. | 0.2 |
 
 ### 2.3 Requisitos não funcionais
 
@@ -91,7 +96,7 @@ Fora do MVP (ver §10):
 | Desenho e impressão | GDI | Direct2D (impressão exige caminho separado via XPS/Print API, mais código). Com GDI, o mesmo código desenha na tela e na impressora. |
 | Compilador | MSVC (Visual Studio 2022 Build Tools, gratuito) | MinGW-w64: com `-static` o libstdc++ engorda o exe. Clang-cl é compatível e pode ser usado. |
 | Runtime C | "Hybrid CRT": vcruntime estático + UCRT dinâmico (`ucrtbase.dll`, parte do Windows 10/11) | `/MD` puro exige o VC++ Redistributable; `/MT` puro embute a UCRT inteira (+~150 KB). |
-| XML (v0.2) | XmlLite (`xmllite.dll`, parte do Windows) | pugixml/tinyxml2 adicionariam tamanho; parser próprio é código a manter. |
+| XML (v0.2) | Leitor próprio, só para frente, ~250 linhas (`core/xml`) | XmlLite (`xmllite.dll`) só existe no Windows e deixaria a importação fora dos testes portáteis (RNF-07); pugixml/tinyxml2 adicionariam tamanho. |
 | Compressão do exe | Nenhuma | UPX gera falso positivo em antivírus, ruim para entregar a clientes. |
 | Build | CMake | — |
 
@@ -110,7 +115,9 @@ gantt/
 │  │  ├─ predtext.hpp/.cpp parser/formatador de "5II+2d;7"
 │  │  ├─ gantt_file.hpp/.cpp leitura/escrita do formato .gantt
 │  │  ├─ history.hpp/.cpp  desfazer/refazer
-│  │  └─ mspdi.hpp/.cpp    (v0.2) mapeamento MSPDI ↔ modelo
+│  │  ├─ resources.hpp/.cpp recursos e atribuições ("Ana;Pedro[50%]")
+│  │  ├─ xml.hpp/.cpp      leitor de XML
+│  │  └─ mspdi.hpp/.cpp    importação do MSPDI
 │  ├─ win/             camada Win32
 │  │  ├─ main.cpp          WinMain, laço de mensagens
 │  │  ├─ main_window.*     menu, barra de ferramentas, divisor
@@ -118,8 +125,7 @@ gantt/
 │  │  ├─ gantt_view.*      janela do gráfico (rola junto com a grade)
 │  │  ├─ renderer.*        desenha grade e Gantt num HDC (tela ou impressora)
 │  │  ├─ print.*           paginação, prévia, PrintDlgEx
-│  │  ├─ dialogs.*         propriedades do projeto, tarefa, configurar página
-│  │  └─ xml_io.*          (v0.2) XmlLite
+│  │  └─ dialogs.*         propriedades do projeto, tarefa, recursos, configurar página
 │  └─ res/             .rc, ícone, manifesto (Common Controls v6, DPI PerMonitorV2, UTF-8)
 ├─ tests/              testes do núcleo (doctest, só no build de teste)
 └─ docs/SDD.md
@@ -146,6 +152,7 @@ struct Task {
     int32_t     duration;     // dias; ignorado em resumo
     std::optional<Day> snet;  // "não iniciar antes de"
     std::vector<Link> preds;
+    std::vector<Assignment> assigned;       // { recurso, unidades em % }
     uint8_t     pct;          // 0..100
     std::optional<Day> blStart, blFinish;   // linha de base
     std::wstring notes;
@@ -156,6 +163,7 @@ struct Task {
 struct Project {
     std::wstring name, client;
     Day start; std::optional<Day> statusDate;
+    std::vector<Resource> resources;  // nome; uid só em memória
     std::vector<Task> tasks;          // ordem de exibição = ordem da estrutura analítica
     PrintSettings print;
 };
@@ -186,7 +194,12 @@ Passe para trás, com `LF = término do projeto = max(EF)` para tarefas sem suce
 
 `LS = LF − d`, folga total `= LS − ES`, crítica se folga ≤ 0. Resumos: `ES = min(ES das filhas)`, `EF = max(EF das filhas)`, % ponderado pela duração. Custo O(V + E).
 
-Limitação do MVP: dependências de ou para tarefas-resumo são rejeitadas com mensagem. O MS Project permite; entra na v0.2 modelando o resumo como par de nós de início e término no grafo.
+Dependências com tarefas-resumo (v0.2), nas regras do MS Project:
+- Resumo como predecessora: o resumo é um nó do grafo, calculado depois das filhas, com o menor início e o maior término delas.
+- Resumo como sucessora: só TI e II; a restrição vale para cada tarefa folha do resumo.
+- Um resumo não se vincula às próprias subtarefas.
+
+Marco que cai no fim do dia da predecessora é exibido nesse dia. Se o marco tem "não iniciar antes de" na mesma data do cálculo, vale o dia da restrição.
 
 ### 5.4 Desfazer/refazer
 Instantâneo do `Project` inteiro antes de cada comando (centenas de tarefas cabem em poucos KB). Pilha limitada a 200 níveis. Mais simples e mais robusto que o padrão Command com inversas.
@@ -222,6 +235,7 @@ paginas_larg = 1
 
 Regras:
 - `pred` usa o **uid** da predecessora (não o número da linha), para o arquivo continuar válido quando linhas mudam de lugar. A grade mostra e aceita o número da linha, como o MS Project, e converte.
+- O 9º campo são as notas e o 10º, os recursos: `Ana;Pedro[50%]` (100% não é escrito). A seção opcional `[recursos]` lista um nome por linha e guarda também quem ainda não tem tarefa; nomes usados nas tarefas e ausentes da lista são criados. `;`, `[` e `]` não podem fazer parte do nome.
 - Datas calculadas (início/término) não são salvas: o programa recalcula ao abrir. Só a linha de base guarda datas.
 - Seções desconhecidas e campos extras são preservados ao salvar (compatibilidade futura).
 - Erro de leitura informa arquivo, linha e coluna.
@@ -271,7 +285,9 @@ Regras:
 4. Cabeçalho: projeto, cliente, data de status. Rodapé: "Página X de Y" e legenda.
 
 ### 8.3 PDF
-Imprimir na "Microsoft Print to PDF", que vem no Windows 11. Nenhum código de PDF no programa. Gerar PDF próprio (vetorial, com texto) é possível mais tarde em ~1.500 linhas, se a impressora virtual não bastar.
+Imprimir na "Microsoft Print to PDF", que vem no Windows 11. A linha de comando `gantt.exe arquivo /pdf saida.pdf` usa a mesma impressora sem abrir janelas; o CI a usa para conferir as cores.
+
+Cuidado: não usar `DC_BRUSH`/`DC_PEN` com `SetDCBrushColor`/`SetDCPenColor` no desenho. Na tela funciona, mas ao imprimir a cor não acompanha cada desenho e tudo sai cinza (defeito da 0.1). Nenhum código de PDF no programa. Gerar PDF próprio (vetorial, com texto) é possível mais tarde em ~1.500 linhas, se a impressora virtual não bastar.
 
 ### 8.4 Visualização prévia
 Janela com páginas desenhadas pelo `renderer` em escala, navegação entre páginas e botão "Imprimir".
@@ -282,7 +298,7 @@ Janela com páginas desenhadas pelo `renderer` em escala, navegação entre pág
 | Formato | Viabilidade | Conclusão |
 |---|---|---|
 | XML (MSPDI) | Alta. Schema público e documentado pela Microsoft. O MS Project abre e salva `.xml` nativamente. | **Adotar na v0.2.** Você pediu para o cliente salvar em XML, e devolve em XML. |
-| `.mpp` (binário) | Baixa. Formato não documentado, dentro de um arquivo OLE composto, muda a cada versão. A única biblioteca madura, MPXJ, é Java (LGPL) e **só lê** `.mpp`, não escreve. | **Descartar.** Exigiria JVM (viola RNF-01) ou engenharia reversa. |
+| `.mpp` (binário) | Baixa. Formato não documentado, dentro de um arquivo OLE composto, muda a cada versão. A biblioteca aberta de referência, MPXJ, é Java (LGPL) e **só lê** `.mpp`, não escreve. | **Descartar por ora.** Esforço estimado em §9.5. |
 | MPX (texto, legado) | Média; formato do Project 98. | Não vale: MSPDI cobre o caso. |
 
 Referências: [Project XML Data Interchange Schema Reference](https://learn.microsoft.com/en-us/office-project/xml-data-interchange/project-xml-data-interchange-schema-reference), [Task elements and XML structure](https://msdn2.microsoft.com/en-us/bb968475(v=office.12)), [PredecessorLink](https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2007/bb968712(v=office.12)), [DurationFormat](https://learn.microsoft.com/en-us/office-project/xml-data-interchange/durationformat-element), [File formats supported by Project desktop](https://support.microsoft.com/en-US/project/file-formats-supported-by-project-desktop), [Saving and opening projects in XML format](https://github.com/MicrosoftDocs/office-developer-msproject-xml-docs/blob/live/project-xml-data-interchange/saving-and-opening-projects-in-xml-format.md), [MPXJ](https://www.github.com/joniles/mpxj).
@@ -308,20 +324,42 @@ Referências: [Project XML Data Interchange Schema Reference](https://learn.micr
 ### 9.3 Diferença de calendário (ponto de atenção)
 O MS Project trabalha em tempo útil (padrão 8 h/dia, seg–sex); este programa em dias corridos.
 - **Exportar**: duração e lag em dias decorridos (`ed`, `DurationFormat = 8`). O MS Project respeita durações decorridas independente do calendário, então as datas devem bater.
-- **Importar**: arquivos vêm em dias úteis. Regra: manter as datas de início e término do arquivo e definir `duração = término − início + 1` em dias corridos; lags convertidos de décimos de minuto para dias pelo `LagFormat` e pelos minutos/dia do projeto (`MinutesPerDay`). O programa mostra um aviso com as tarefas cujas datas mudaram após o recálculo.
-- Recursos, atribuições, calendários e campos personalizados do arquivo importado são ignorados com aviso.
+- **Importar** (v0.2): as datas do arquivo são mantidas. Para cada tarefa, `duração = término − início + 1` em dias corridos. Para cada vínculo, o programa calcula com o calendário do arquivo (semana, feriados, calendário herdado ou da tarefa) a data que ele impõe à sucessora e grava a defasagem em dias corridos que dá essa data. Exemplo: sexta → segunda vira `TI+2d`.
+  - Tarefa que nenhum vínculo leva até a data do arquivo recebe "não iniciar antes de".
+  - Tarefa que começa antes do que o vínculo permitiria tem a defasagem reduzida, e o relatório a cita.
+  - Depois de importar, o programa recalcula, compara com as datas do arquivo e lista qualquer diferença.
+  - As defasagens valem para as datas importadas. Se uma tarefa for deslocada depois, os dias corridos não voltam a pular fins de semana.
+- Recursos de trabalho e atribuições (com unidades) são importados. São ignorados, com aviso: recursos de material e custo, tarefas inativas, prazos finais, vínculos com outros projetos. Custos, campos personalizados, divisões de tarefa e exceções recorrentes de calendário são ignorados sem aviso.
 
 ### 9.4 Validação sem MS Project
-Você não tem o MS Project, então os testes de ida e volta usam o [ProjectLibre](https://www.projectlibre.com/) (gratuito, abre e salva MSPDI) e arquivos XML de exemplo públicos. Os códigos de `Type`, `ConstraintType` e da duração decorrida precisam ser conferidos contra um arquivo salvo por um MS Project real antes de fechar a v0.2.
+Os testes usam XML escrito à mão e, fora do repositório, 1.000 projetos aleatórios agendados pelo `MicrosoftScheduler` do MPXJ 16.12 e gravados em MSPDI: todas as datas foram mantidas. Falta validar com um arquivo salvo por um MS Project real. Os códigos de `Type` (0 = TT, 1 = TI, 2 = IT, 3 = II) foram conferidos no código do MPXJ, e os de `DurationFormat`, na documentação da Microsoft.
+
+### 9.5 Estimativa: ler e gravar `.mpp`
+O formato não tem especificação pública. A referência aberta é o código do MPXJ: 129 arquivos e cerca de 14.700 linhas efetivas de Java só para `.mpp`, somando todas as versões. O mínimo para ler a variante MPP14 (Project 2010 em diante) são cerca de 4.700 linhas efetivas. Contagem feita na versão 16.12.2, sem comentários, `import` e chaves.
+
+| | Importar `.mpp` | Exportar `.mpp` |
+|---|---|---|
+| Referência | MPXJ lê | Nenhuma aberta. O MPXJ grava MPX e MSPDI, não `.mpp`; o Aspose.Tasks (comercial) grava |
+| Trabalho | OLE composto (`ole32` já faz), blocos fixos e variáveis, mapas de campos, calendários, tarefas, vínculos, recursos, atribuições. 1.000 a 1.500 linhas de C++ para os campos que o GanttASAP usa, só MPP14 | Descobrir e gravar todos os blocos que o MS Project exige para abrir o arquivo, inclusive os que o leitor pode ignorar |
+| Esforço de um desenvolvedor | 3 a 5 semanas | Sem prazo confiável; meses, com chance real de não funcionar |
+| Aumento do exe | 30 a 50 KB | Não estimado |
+| Para validar | Uns 10 arquivos `.mpp` reais com o XML correspondente, para comparar | Um MS Project instalado, para abrir cada tentativa |
+| Risco | Médio: muda a cada versão do Project; arquivos com senha ficam de fora | Alto: um arquivo malformado pode abrir com dados errados no cliente |
+
+Linhas de C++, prazos e tamanho são estimativas, não medições. Licença: o MPXJ é LGPL 2.1; serve de documentação do formato, mas traduzir o código dele para este projeto MIT não.
+
+Recomendação: não exportar `.mpp`, porque o MS Project abre XML nativamente. Importar só se clientes não puderem salvar em XML; a alternativa sem código é converter o `.mpp` em XML com o MPXJ ou o ProjectLibre.
+
+Referências: [MPXJ](https://www.github.com/joniles/mpxj), [código do MPXJ 16.12.2](https://repo1.maven.org/maven2/net/sf/mpxj/mpxj/16.12.2/), [Aspose.Tasks MPPSaveOptions](https://reference.aspose.com/tasks/net/aspose.tasks.saving/mppsaveoptions).
 
 ## 10. Plano de versões
 
 | Versão | Conteúdo |
 |---|---|
 | 0.1 MVP | RF-01 a RF-15. Núcleo + testes, grade, gráfico, impressão e prévia. |
-| 0.2 | Importar/exportar MSPDI (RF-16, RF-17), dependências com resumos, recarregar ao mudar no disco. |
-| 0.3 | Logotipo no cabeçalho, colunas personalizadas, exportar PNG/SVG. |
-| Futuro | Calendário de dias úteis e feriados, recursos e custos, arrastar barras. |
+| 0.2 | Importar MSPDI (RF-16), responsáveis (RF-21), dependências com resumos (RF-22), correção do PDF. |
+| 0.3 | Exportar MSPDI (RF-17), recarregar ao mudar no disco (RF-18), logotipo no cabeçalho, colunas personalizadas, exportar PNG/SVG. |
+| Futuro | Calendário de dias úteis e feriados, custos, arrastar barras. |
 
 Ordem de implementação do MVP: `date` → `model` + `predtext` → `schedule` (com testes) → `gantt_file` → janela principal + `renderer` (só leitura) → grade editável + `history` → impressão e prévia.
 
@@ -336,20 +374,21 @@ Opções de compilação e ligação (MSVC, Release):
 Regras de código para manter o tamanho:
 - Nada de `<iostream>`, `<regex>`, `<locale>`, `std::format` (cada um soma dezenas a centenas de KB). Formatação de texto com `swprintf`/funções próprias; arquivos com `CreateFileW`/`ReadFile`.
 - Strings internas em UTF-16 (`std::wstring`), convertidas com `MultiByteToWideChar` ao ler e gravar.
-- Só DLLs do sistema: `kernel32`, `user32`, `gdi32`, `comctl32`, `comdlg32`, `shell32`, `ucrtbase`, e na v0.2 `xmllite`, `ole32`.
+- Só DLLs do sistema: `kernel32`, `user32`, `gdi32`, `comctl32`, `comdlg32`, `shell32`, `ole32`, `winspool.drv`, `ucrtbase`.
 
 Integração contínua (GitHub Actions):
 - `windows-latest`: compilar Release, rodar testes, conferir as DLLs importadas com `dumpbin /dependents` contra a lista acima e falhar se o `.exe` passar de 500 KB.
 - `ubuntu-latest`: compilar e testar só o núcleo (garante RNF-07).
 - Cada tag `v*` publica o `.exe` como release no GitHub.
 
-Distribuição: baixar e executar o `.exe`. Configurações do usuário (arquivos recentes, última pasta) em `%APPDATA%\Gantt\config.ini`, nunca no registro, para o programa continuar portátil. A falta de assinatura digital faz o SmartScreen avisar no primeiro uso; um certificado de assinatura de código é opcional e pago.
+Distribuição: baixar e executar o `.exe`. Configurações do usuário (arquivos recentes, última pasta) em `%APPDATA%\GanttASAP\config.ini` (as da 0.1, em `%APPDATA%\Gantt`, são copiadas uma vez), nunca no registro, para o programa continuar portátil. A falta de assinatura digital faz o SmartScreen avisar no primeiro uso; um certificado de assinatura de código é opcional e pago.
 
 ## 12. Testes
 
 - Núcleo: casos de CPM com os quatro tipos e lag positivo/negativo, ciclo, marcos, resumos, folga; ida e volta do `.gantt` (ler → gravar → comparar); parser de predecessoras com entradas inválidas; datas em anos bissextos.
 - Interface: roteiro manual curto por versão (criar projeto de 20 tarefas, imprimir em PDF, abrir em outro PC limpo).
-- v0.2: ida e volta MSPDI com ProjectLibre e arquivos de exemplo.
+- MSPDI: datas mantidas, tipos de vínculo, calendário com feriado, violações, arquivo truncado.
+- PDF: o CI imprime os exemplos no Windows e confere as cores (`tests/check_pdf.py`).
 
 ## 13. Riscos
 

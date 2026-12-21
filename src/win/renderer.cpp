@@ -1,5 +1,6 @@
 #include "renderer.hpp"
 #include "../core/edit.hpp"
+#include "../core/resources.hpp"
 #include "../core/text.hpp"
 #include <algorithm>
 #include <cmath>
@@ -97,6 +98,7 @@ Renderer::Renderer(HDC dc, const RenderOpts& o) : dc_(dc), o_(o) {
 Renderer::~Renderer() {
     SelectObject(dc_, oldFont_);
     DeleteObject(font_); DeleteObject(bold_); DeleteObject(small_);
+    for (const auto& b : brushes_) DeleteObject(b.second);
 }
 
 int Renderer::px(double v96) const { return static_cast<int>(std::lround(v96 * o_.k)); }
@@ -114,13 +116,29 @@ void Renderer::text(const std::wstring& s, RECT r, UINT fmt, HFONT f, COLORREF c
 }
 
 void Renderer::fill(RECT r, COLORREF c) {
-    SetDCBrushColor(dc_, c);
-    FillRect(dc_, &r, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+    FillRect(dc_, &r, brush(c));
 }
 
 void Renderer::frame(RECT r, COLORREF c) {
-    SetDCBrushColor(dc_, c);
-    FrameRect(dc_, &r, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+    FrameRect(dc_, &r, brush(c));
+}
+
+// Pincéis reais, um por cor. DC_BRUSH/DC_PEN não servem: ao imprimir, a cor de SetDCBrushColor não é
+// registrada no spool e tudo sai com a mesma cor (era o "fundo cinza" no PDF).
+HBRUSH Renderer::brush(COLORREF c) {
+    for (const auto& b : brushes_) if (b.first == c) return b.second;
+    brushes_.emplace_back(c, CreateSolidBrush(c));
+    return brushes_.back().second;
+}
+
+void Renderer::poly(const POINT* pts, int n, COLORREF c) {
+    HPEN pen = CreatePen(PS_SOLID, 1, c);
+    HGDIOBJ op = SelectObject(dc_, pen);
+    HGDIOBJ ob = SelectObject(dc_, brush(c));
+    Polygon(dc_, pts, n);
+    SelectObject(dc_, ob);
+    SelectObject(dc_, op);
+    DeleteObject(pen);
 }
 
 void Renderer::hline(int x0, int x1, int y, COLORREF c) {
@@ -251,29 +269,19 @@ void Renderer::bar(const Task& t, RECT row, int x0, int x1, int xDone) {
         fill(r, kSummary);
         // pontas triangulares
         int tw = std::max(3, (sb - top) + px(2));
-        SetDCBrushColor(dc_, kSummary);
-        SetDCPenColor(dc_, kSummary);
-        HGDIOBJ ob = SelectObject(dc_, GetStockObject(DC_BRUSH));
-        HGDIOBJ op = SelectObject(dc_, GetStockObject(DC_PEN));
         POINT a[3] = { { x0, sb }, { x0 + tw, sb }, { x0, sb + tw } };
         POINT b[3] = { { x1, sb }, { x1 - tw, sb }, { x1, sb + tw } };
-        Polygon(dc_, a, 3);
-        Polygon(dc_, b, 3);
-        SelectObject(dc_, ob); SelectObject(dc_, op);
+        poly(a, 3, kSummary);
+        poly(b, 3, kSummary);
         return;
     }
     if (t.isMilestone()) {
         int cy = (top + bot) / 2;
         int rad = (bot - top) * 6 / 10 + px(1);
         COLORREF c = crit ? kCrit : kSummary;
-        SetDCBrushColor(dc_, c);
-        SetDCPenColor(dc_, c);
-        HGDIOBJ ob = SelectObject(dc_, GetStockObject(DC_BRUSH));
-        HGDIOBJ op = SelectObject(dc_, GetStockObject(DC_PEN));
         POINT d[4] = { { x0, cy - rad }, { x0 + rad, cy }, { x0, cy + rad }, { x0 - rad, cy } };
-        Polygon(dc_, d, 4);
-        SelectObject(dc_, ob); SelectObject(dc_, op);
-        RECT tr{ x0 + rad + px(4), row.top, x0 + px(200), row.bottom };
+        poly(d, 4, c);
+        RECT tr{ x0 + rad + px(9), row.top, x0 + px(200), row.bottom };
         text(formatBrShort(t.displayStart()).substr(0, 5), tr, DT_LEFT, small_, kText);
         return;
     }
@@ -310,15 +318,10 @@ void Renderer::arrowLink(POINT a, bool fromRight, POINT b, bool toLeft, COLORREF
     Polyline(dc_, pts.data(), static_cast<int>(pts.size()));
     SelectObject(dc_, op);
     DeleteObject(pen);
-    SetDCBrushColor(dc_, c);
-    SetDCPenColor(dc_, c);
-    HGDIOBJ ob = SelectObject(dc_, GetStockObject(DC_BRUSH));
-    op = SelectObject(dc_, GetStockObject(DC_PEN));
     POINT tri[3];
     if (toLeft) { tri[0] = tip; tri[1] = POINT{ tip.x - ah, tip.y - ah }; tri[2] = POINT{ tip.x - ah, tip.y + ah }; }
     else        { tri[0] = tip; tri[1] = POINT{ tip.x + ah, tip.y - ah }; tri[2] = POINT{ tip.x + ah, tip.y + ah }; }
-    Polygon(dc_, tri, 3);
-    SelectObject(dc_, ob); SelectObject(dc_, op);
+    poly(tri, 3, c);
 }
 
 void Renderer::chartRows(int x, int y, int width, int first, int count, Day dayAtX) {
@@ -371,13 +374,9 @@ void Renderer::chartRows(int x, int y, int width, int first, int count, Day dayA
             int bt = ry + rowH_ * 66 / 100, bb = ry + rowH_ * 80 / 100;
             if (*t.blFinish < *t.blStart || (t.isMilestone() && *t.blFinish == *t.blStart)) {
                 int rad = (bb - bt);
-                SetDCBrushColor(dc_, kBaseline); SetDCPenColor(dc_, kBaseline);
-                HGDIOBJ ob = SelectObject(dc_, GetStockObject(DC_BRUSH));
-                HGDIOBJ op = SelectObject(dc_, GetStockObject(DC_PEN));
                 int cy = (bt + bb) / 2;
                 POINT dm[4] = { { bx0, cy - rad }, { bx0 + rad, cy }, { bx0, cy + rad }, { bx0 - rad, cy } };
-                Polygon(dc_, dm, 4);
-                SelectObject(dc_, ob); SelectObject(dc_, op);
+                poly(dm, 4, kBaseline);
             } else fill(RECT{ bx0, bt, std::max(bx1, bx0 + 1), bb }, kBaseline);
         }
         int x0 = dayX(x, dayAtX, t.es), x1 = dayX(x, dayAtX, t.ef);
@@ -385,6 +384,11 @@ void Renderer::chartRows(int x, int y, int width, int first, int count, Day dayA
         int pct = t.summary ? t.pctCalc : t.pct;
         int xd = x0 + static_cast<int>(std::lround((x1 - x0) * pct / 100.0));
         bar(t, row, x0, x1, xd);
+        // Responsáveis à direita da barra, como no MS Project (o marco já mostra a data).
+        if (o_.resources && !t.assigned.empty() && !t.isMilestone()) {
+            int tx = x1 + px(9);   // depois do início da seta de vínculo
+            text(resourcesText(p, t), RECT{ tx, row.top, tx + px(600), row.top + (row.bottom - row.top) * (o_.baseline ? 84 : 100) / 100 }, DT_LEFT, small_, kText);
+        }
     }
 
     // Vínculos
@@ -401,7 +405,7 @@ void Renderer::chartRows(int x, int y, int width, int first, int count, Day dayA
             const Task& ts = p.tasks[s];
             for (const Link& l : ts.preds) {
                 int pi = find(l.pred);
-                if (pi < 0 || p.tasks[pi].summary || ts.summary) continue;
+                if (pi < 0) continue;
                 int lo = std::min(pi, s), hi = std::max(pi, s);
                 if (hi < first || lo >= first + count) continue;
                 const Task& tp = p.tasks[pi];
@@ -437,12 +441,8 @@ int Renderer::legend(int x, int y) {
             case 2: fill(r, kBarDone); break;
             case 3: fill(RECT{ r.left, r.top, r.right, r.top + h / 2 }, kSummary); break;
             case 4: {
-                SetDCBrushColor(dc_, kSummary); SetDCPenColor(dc_, kSummary);
-                HGDIOBJ ob = SelectObject(dc_, GetStockObject(DC_BRUSH));
-                HGDIOBJ op = SelectObject(dc_, GetStockObject(DC_PEN));
                 POINT d[4] = { { cx + w / 2, y - h / 2 }, { cx + w / 2 + h / 2, y }, { cx + w / 2, y + h / 2 }, { cx + w / 2 - h / 2, y } };
-                Polygon(dc_, d, 4);
-                SelectObject(dc_, ob); SelectObject(dc_, op);
+                poly(d, 4, kSummary);
                 break;
             }
             case 5: fill(RECT{ r.left, y - h / 4, r.right, y + h / 4 }, kBaseline); break;

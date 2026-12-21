@@ -7,6 +7,7 @@
 #define IDD_PROJECT      200
 #define IDD_TASK         201
 #define IDD_PAGESETUP    202
+#define IDD_RESOURCES    203
 
 // Arquivo
 #define ID_FILE_NEW       1001
@@ -17,6 +18,7 @@
 #define ID_FILE_PREVIEW   1006
 #define ID_FILE_PAGESETUP 1007
 #define ID_FILE_EXIT      1008
+#define ID_FILE_IMPORT    1009
 #define ID_FILE_RECENT    1010   // até 1019
 // Editar
 #define ID_EDIT_UNDO      1101
@@ -37,11 +39,13 @@
 #define ID_VIEW_LINKS     1303
 #define ID_VIEW_ZOOMIN    1304
 #define ID_VIEW_ZOOMOUT   1305
-#define ID_VIEW_COL       1310   // + índice da coluna (até 1321)
+#define ID_VIEW_RESOURCES 1306
+#define ID_VIEW_COL       1310   // + índice da coluna (até 1322)
 // Projeto
 #define ID_PROJ_PROPS     1401
 #define ID_PROJ_SETBL     1402
 #define ID_PROJ_CLEARBL   1403
+#define ID_PROJ_RESOURCES 1404
 // Ajuda
 #define ID_HELP_ABOUT     1501
 
@@ -66,4 +70,11 @@
 #define IDC_SHOWBL        2018
 #define IDC_SHOWLINKS     2019
 #define IDC_FIT           2020
+#define IDC_RES           2021
+#define IDC_RESPICK       2022
+#define IDC_RESLIST       2023
+#define IDC_RESADD        2024
+#define IDC_RESREN        2025
+#define IDC_RESDEL        2026
+#define IDC_SHOWRES       2027
 #define IDC_COL0          2100   // + índice da coluna

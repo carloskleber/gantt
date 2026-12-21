@@ -165,8 +165,8 @@ TEST_CASE("CPM: resumos e % ponderado") {
     CHECK(p.tasks[0].displayDuration() == 15);
     CHECK(p.tasks[0].pctCalc == 60);
     CHECK(p.tasks[0].critical);
-    CHECK(!r.warnings.empty());          // vínculo com resumo ignorado
-    CHECK(p.tasks[3].es == p.start);
+    CHECK(r.warnings.empty());
+    CHECK(p.tasks[3].es == p.start + 15);   // depende do resumo
 }
 
 TEST_CASE("CPM: 2000 tarefas em menos de 10 ms") {
@@ -318,7 +318,9 @@ TEST_CASE("edição: células com validação") {
     indent(p, 1, 1);
     schedule(p);
     CHECK(!setCell(p, 0, Col::Duration, L"3", err));   // resumo
-    CHECK(!setCell(p, 2, Col::Preds, L"1", err));      // vínculo com resumo
+    CHECK(setCell(p, 2, Col::Preds, L"1", err));       // vínculo com resumo
+    CHECK(!setCell(p, 1, Col::Preds, L"1", err));      // com o próprio resumo, não
+    setCell(p, 2, Col::Preds, L"", err);
     setBaseline(p);
     CHECK(p.tasks[2].blStart == p.tasks[2].es);
     CHECK(cellText(p, 2, Col::Variance) == L"0d");

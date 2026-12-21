@@ -13,7 +13,7 @@ struct RenderOpts {
     int rowH96 = 22;
     int headerH96 = 40;
     double pxPerDay96 = 8;
-    bool critical = true, baseline = true, links = true;
+    bool critical = true, baseline = true, links = true, resources = true;
     bool print = false;          // sem seleção nem foco
     int selFirst = -1, selLast = -1, curRow = -1, curCol = -1;
     bool focus = false;
@@ -44,11 +44,14 @@ private:
     HFONT font_, bold_, small_;
     HGDIOBJ oldFont_;
     int rowH_, headerH_;
+    std::vector<std::pair<COLORREF, HBRUSH>> brushes_;
 
     int dayX(int x, Day dayAtX, Day d) const;
     void text(const std::wstring& s, RECT r, UINT fmt, HFONT f, COLORREF c);
     void fill(RECT r, COLORREF c);
     void frame(RECT r, COLORREF c);
+    HBRUSH brush(COLORREF c);
+    void poly(const POINT* pts, int n, COLORREF c);
     void hline(int x0, int x1, int y, COLORREF c);
     void vline(int x, int y0, int y1, COLORREF c);
     void bar(const Task& t, RECT row, int x0, int x1, int xDone);
