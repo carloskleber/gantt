@@ -28,12 +28,28 @@ jobs:
           $out = & $dumpbin.FullName /dependents build\Release\gantt.exe
           $out
           $allowed = @('kernel32.dll','user32.dll','gdi32.dll','comctl32.dll','comdlg32.dll','shell32.dll',
-                       'xmllite.dll','ole32.dll') + 'api-ms-win-crt-*'
-          $dlls = $out | Where-Object { $_ -match '^\s+\S+\.dll\s*$' } | ForEach-Object { $_.Trim().ToLower() }
+                       'ole32.dll','winspool.drv') + 'api-ms-win-crt-*'
+          $dlls = $out | Where-Object { $_ -match '^\s+\S+\.(dll|drv)\s*$' } | ForEach-Object { $_.Trim().ToLower() }
           $bad = $dlls | Where-Object { $d = $_; -not ($allowed | Where-Object { $d -like $_ }) }
           if ($bad) { Write-Error "DLLs fora da lista permitida: $($bad -join ', ')"; exit 1 }
           $size = (Get-Item build\Release\gantt.exe).Length
           "gantt.exe: $size bytes ($([math]::Round($size/1024)) KB)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+      - name: Gerar PDFs dos exemplos e conferir as cores
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          New-Item -ItemType Directory -Force pdf | Out-Null
+          foreach ($f in 'subestacao.gantt', 'ms-project.xml') {
+            $p = Start-Process build\Release\gantt.exe -ArgumentList "examples\$f", '/pdf', "pdf\$f.pdf" -PassThru -Wait
+            if ($p.ExitCode -ne 0) { Write-Error "${f}: gantt.exe /pdf devolveu $($p.ExitCode)"; exit 1 }
+          }
+          pip install --quiet pdfplumber
+          python tests/check_pdf.py pdf/subestacao.gantt.pdf pdf/ms-project.xml.pdf
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pdf-exemplos
+          path: pdf/*.pdf
       - uses: actions/upload-artifact@v4
         with:
           name: gantt-exe

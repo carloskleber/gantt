@@ -18,6 +18,19 @@ struct Link {
     bool operator==(const Link&) const = default;
 };
 
+// Recurso do projeto (quem executa). uid só vale na memória; o arquivo usa o nome.
+struct Resource {
+    int32_t uid = 0;
+    std::wstring name;
+    std::vector<std::wstring> extra;   // campos extras do arquivo, preservados
+};
+
+struct Assignment {
+    int32_t res = 0;             // uid do recurso
+    int32_t units = 100;         // % de dedicação, como no MS Project
+    bool operator==(const Assignment&) const = default;
+};
+
 struct Task {
     int32_t uid = 0;
     std::wstring name;
@@ -25,6 +38,7 @@ struct Task {
     int32_t duration = 1;              // dias corridos; 0 = marco; ignorado em resumo
     std::optional<Day> snet;           // "não iniciar antes de"
     std::vector<Link> preds;
+    std::vector<Assignment> assigned;
     uint8_t pct = 0;                   // 0..100
     std::optional<Day> blStart, blFinish;   // linha de base (término inclusivo, como exibido)
     std::wstring notes;
@@ -39,18 +53,20 @@ struct Task {
     uint8_t pctCalc = 0;               // % exibido (média ponderada em resumos)
     bool msEnd = false;                // marco preso ao término de uma predecessora (exibe o dia anterior)
 
+    Day sumStart = 0, sumFinish = 0;   // resumo: menor início e maior término exibidos das subtarefas
+
     bool isMilestone() const { return !summary && duration == 0; }
     int32_t displayDuration() const { return summary ? ef - es : duration; }
     // Marco após TI/TT fica no fim do dia da predecessora, como no MS Project.
-    Day displayStart() const { return (isMilestone() && msEnd) ? es - 1 : es; }
+    Day displayStart() const { return summary ? sumStart : (isMilestone() && msEnd) ? es - 1 : es; }
     // Último dia de trabalho (inclusivo), como no MS Project; marco mostra o próprio dia.
-    Day displayFinish() const { return ef > es ? ef - 1 : displayStart(); }
+    Day displayFinish() const { return summary ? sumFinish : ef > es ? ef - 1 : displayStart(); }
 };
 
 enum class Paper : uint8_t { A4, A3, Letter };
 
 // Identificadores de coluna da grade (também usados no arquivo, campo "colunas").
-enum class Col : uint8_t { Row, Uid, Name, Duration, Start, Finish, Preds, Pct, Float, BlStart, BlFinish, Variance, Count };
+enum class Col : uint8_t { Row, Uid, Name, Duration, Start, Finish, Preds, Resources, Pct, Float, BlStart, BlFinish, Variance, Count };
 
 struct PrintSettings {
     Paper paper = Paper::A4;
@@ -61,6 +77,7 @@ struct PrintSettings {
     bool showCritical = true;
     bool showBaseline = true;
     bool showLinks = true;
+    bool showResources = true;          // nomes dos recursos ao lado das barras
     std::vector<std::pair<std::wstring, std::wstring>> extra;   // chaves desconhecidas
 };
 
@@ -74,12 +91,14 @@ struct Project {
     Day start = 0;
     std::optional<Day> statusDate;
     std::vector<Task> tasks;
+    std::vector<Resource> resources;
     PrintSettings print;
     std::vector<std::pair<std::wstring, std::wstring>> extraProject;   // chaves desconhecidas em [projeto]
     std::vector<RawSection> extraSections;                              // seções desconhecidas
 
     // Calculado
     Day finish = 0;          // término exclusivo do projeto
+    Day lastDay = 0;         // último dia, como exibido
 
     int32_t nextUid() const;
     int indexOfUid(int32_t uid) const;     // -1 se não existe

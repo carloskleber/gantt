@@ -17,6 +17,10 @@ struct ScheduleResult {
 // Com ciclo, as tarefas recebem datas aproximadas (sem as restrições do ciclo) e inCycle = true.
 ScheduleResult schedule(Project& p);
 
+// Regras do MS Project para vínculos com tarefa-resumo: a sucessora-resumo só aceita TI e II, e um resumo
+// não se vincula às próprias subtarefas. Requer a flag summary atualizada (normalizeLevels).
+bool linkAllowed(const Project& p, int pred, int succ, LinkType type);
+
 // true se acrescentar os vínculos dados à tarefa idx (substituindo os atuais) criaria um ciclo.
 bool wouldCreateCycle(const Project& p, int idx, const std::vector<Link>& newPreds);
 

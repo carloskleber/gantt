@@ -2,10 +2,12 @@
 #include "app.hpp"
 #include "views.hpp"
 #include "renderer.hpp"
+#include "../core/resources.hpp"
 #include "../core/text.hpp"
 #include <objbase.h>   // STDMETHOD, necessário para PRINTDLGEX em <commdlg.h>
 #include <commctrl.h>
 #include <commdlg.h>
+#include <winspool.h>
 #include <algorithm>
 #include <cmath>
 
@@ -73,6 +75,15 @@ Pagination paginate() {
         if (ps.showBaseline && t.blStart) lo = std::min(lo, *t.blStart);
         if (ps.showBaseline && t.blFinish) hi = std::max(hi, *t.blFinish + 1);
     }
+    // Espaço para o texto à direita das últimas barras (data do marco ou responsáveis).
+    if (!ps.to) {
+        Day end = hi + 4;
+        for (const auto& t : g.proj.tasks) {
+            size_t chars = t.isMilestone() ? 6 : ps.showResources ? displayLength(resourcesText(g.proj, t)) : 0;
+            if (chars) end = std::max(end, t.ef + static_cast<Day>(std::ceil((12 + 6.5 * static_cast<double>(chars)) / kZoomLevels[g.zoom])) + 1);
+        }
+        hi = end - 4;
+    }
     pg.from = ps.from ? *ps.from : lo - 2;
     pg.to = ps.to ? *ps.to + 1 : hi + 4;
     if (pg.to <= pg.from) pg.to = pg.from + 1;
@@ -118,7 +129,7 @@ void drawPage(HDC dc, const Pagination& pg, int page, double k, int ox, int oy) 
     if (!g.proj.client.empty())
         drawText(dc, L"Cliente: " + g.proj.client, RECT{ X(0), Y(28), X(pg.areaW * 0.62), Y(46) }, DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS, norm);
     std::wstring r1 = L"In\u00EDcio: " + formatBr(g.proj.start) + L"    T\u00E9rmino: " +
-                      formatBr(g.proj.finish > g.proj.start ? g.proj.finish - 1 : g.proj.start);
+                      formatBr(g.proj.lastDay);
     std::wstring r2 = g.proj.statusDate ? L"Data de status: " + formatBr(*g.proj.statusDate) : std::wstring();
     drawText(dc, r1, RECT{ X(pg.areaW * 0.5), Y(4), X(pg.areaW), Y(24) }, DT_RIGHT | DT_VCENTER, norm);
     drawText(dc, r2, RECT{ X(pg.areaW * 0.5), Y(28), X(pg.areaW), Y(46) }, DT_RIGHT | DT_VCENTER, norm);
@@ -143,6 +154,7 @@ void drawPage(HDC dc, const Pagination& pg, int page, double k, int ox, int oy) 
     o.critical = ps.showCritical;
     o.baseline = ps.showBaseline;
     o.links = ps.showLinks;
+    o.resources = ps.showResources;
     o.print = true;
     int first = vp * pg.rowsPerPage;
     int count = std::min(pg.rowsPerPage, g.rows() - first);
@@ -337,13 +349,62 @@ void showPreview(HWND owner) {
     if (s_preview) { SetForegroundWindow(s_preview); return; }
     s_page = 0;
     RECT r; GetWindowRect(g.main, &r);
-    s_preview = CreateWindowExW(0, L"GanttPreview", L"Visualizar impress\u00E3o - Gantt", WS_OVERLAPPEDWINDOW,
+    s_preview = CreateWindowExW(0, L"GanttPreview", L"Visualizar impress\u00E3o - GanttASAP", WS_OVERLAPPEDWINDOW,
                                 r.left + 30, r.top + 30, std::max(600L, (r.right - r.left) - 60), std::max(400L, (r.bottom - r.top) - 60),
                                 owner, nullptr, g.inst, nullptr);
     if (!s_preview) return;
     EnableWindow(g.main, FALSE);   // modal em relação à janela principal
     ShowWindow(s_preview, SW_SHOW);
     SetFocus(s_preview);
+}
+
+// Imprime as páginas [first, last]. output = arquivo de saída (nullptr: quem decide é a impressora).
+static bool printPages(HDC dc, const Pagination& pg, int first, int last, const wchar_t* output) {
+    int dpiX = GetDeviceCaps(dc, LOGPIXELSX);
+    int offX = GetDeviceCaps(dc, PHYSICALOFFSETX), offY = GetDeviceCaps(dc, PHYSICALOFFSETY);
+    double k = dpiX / 96.0;
+    int m = static_cast<int>(kMarginMm / 25.4 * dpiX);
+    std::wstring docName = g.proj.name.empty() ? std::wstring(L"Cronograma") : g.proj.name;
+    DOCINFOW di{ sizeof(di) };
+    di.lpszDocName = docName.c_str();
+    di.lpszOutput = output;
+    if (StartDocW(dc, &di) <= 0) return GetLastError() == ERROR_CANCELLED;   // "Salvar como" cancelado
+    bool ok = true;
+    for (int p = first; p <= last && ok; ++p) {
+        ok = StartPage(dc) > 0;
+        if (!ok) break;
+        drawPage(dc, pg, p, k, m - offX, m - offY);
+        ok = EndPage(dc) > 0;
+    }
+    if (!ok) { AbortDoc(dc); return false; }
+    return EndDoc(dc) > 0;
+}
+
+// Gera um PDF sem diálogos, pela impressora do Windows (linha de comando: gantt.exe arquivo /pdf saida.pdf).
+bool printToPdf(const std::wstring& output) {
+    wchar_t printer[] = L"Microsoft Print to PDF";
+    HANDLE hp = nullptr;
+    if (!OpenPrinterW(printer, &hp, nullptr)) return false;
+    bool ok = false;
+    LONG n = DocumentPropertiesW(nullptr, hp, printer, nullptr, nullptr, 0);
+    if (n > 0) {
+        std::vector<BYTE> buf(static_cast<size_t>(n));
+        DEVMODEW* dm = reinterpret_cast<DEVMODEW*>(buf.data());
+        if (DocumentPropertiesW(nullptr, hp, printer, dm, nullptr, DM_OUT_BUFFER) == IDOK) {
+            const PrintSettings& ps = g.proj.print;
+            dm->dmFields |= DM_PAPERSIZE | DM_ORIENTATION;
+            dm->dmPaperSize = dmPaper(ps.paper);
+            dm->dmOrientation = ps.landscape ? DMORIENT_LANDSCAPE : DMORIENT_PORTRAIT;
+            DocumentPropertiesW(nullptr, hp, printer, dm, dm, DM_IN_BUFFER | DM_OUT_BUFFER);
+            if (HDC dc = CreateDCW(L"WINSPOOL", printer, nullptr, dm)) {
+                Pagination pg = paginate();
+                ok = printPages(dc, pg, 0, pg.pages() - 1, output.c_str());
+                DeleteDC(dc);
+            }
+        }
+    }
+    ClosePrinter(hp);
+    return ok;
 }
 
 void printProject(HWND owner) {
@@ -377,28 +438,13 @@ void printProject(HWND owner) {
     HRESULT hr = PrintDlgExW(&pd);
     if (hr == S_OK && pd.dwResultAction == PD_RESULT_PRINT && pd.hDC) {
         HDC dc = pd.hDC;
-        int dpiX = GetDeviceCaps(dc, LOGPIXELSX);
-        int offX = GetDeviceCaps(dc, PHYSICALOFFSETX), offY = GetDeviceCaps(dc, PHYSICALOFFSETY);
-        double k = dpiX / 96.0;
-        int m = static_cast<int>(kMarginMm / 25.4 * dpiX);
         int firstP = 0, lastP = pg.pages() - 1;
         if (pd.Flags & PD_PAGENUMS) {
             firstP = std::max(0, static_cast<int>(range.nFromPage) - 1);
             lastP = std::min(lastP, static_cast<int>(range.nToPage) - 1);
         }
-        std::wstring docName = g.proj.name.empty() ? std::wstring(L"Gantt") : g.proj.name;
-        DOCINFOW di{ sizeof(di) };
-        di.lpszDocName = docName.c_str();
-        if (StartDocW(dc, &di) > 0) {
-            for (int p = firstP; p <= lastP; ++p) {
-                if (StartPage(dc) <= 0) break;
-                drawPage(dc, pg, p, k, m - offX, m - offY);
-                if (EndPage(dc) <= 0) break;
-            }
-            EndDoc(dc);
-        } else {
-            MessageBoxW(owner, L"N\u00E3o foi poss\u00EDvel iniciar a impress\u00E3o.", L"Gantt", MB_ICONERROR);
-        }
+        if (!printPages(dc, pg, firstP, lastP, nullptr))
+            MessageBoxW(owner, L"N\u00E3o foi poss\u00EDvel concluir a impress\u00E3o.", L"GanttASAP", MB_ICONERROR);
     }
     if (pd.hDC) DeleteDC(pd.hDC);
     if (pd.hDevMode) GlobalFree(pd.hDevMode);

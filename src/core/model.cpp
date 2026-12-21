@@ -42,6 +42,7 @@ const ColInfo kCols[] = {
     { L"inicio",   L"In\u00EDcio" },
     { L"termino",  L"T\u00E9rmino" },
     { L"pred",     L"Predecessoras" },
+    { L"recursos", L"Nomes dos recursos" },
     { L"pct",      L"% concl." },
     { L"folga",    L"Folga total" },
     { L"lb_inicio",  L"In\u00EDcio LB" },

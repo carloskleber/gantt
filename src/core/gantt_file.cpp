@@ -1,5 +1,6 @@
 #include "gantt_file.hpp"
 #include "predtext.hpp"
+#include "resources.hpp"
 #include "text.hpp"
 #include <algorithm>
 
@@ -11,7 +12,7 @@ std::wstring ParseError::text() const {
 
 namespace {
 
-enum class Sec { None, Project, Tasks, Print, Unknown };
+enum class Sec { None, Project, Resources, Tasks, Print, Unknown };
 
 // Separa por '|' respeitando "\|" e "\\". Guarda a coluna (1-based) do início de cada campo.
 void splitFields(const std::wstring& line, std::vector<std::wstring>& fields, std::vector<int>& cols) {
@@ -61,7 +62,7 @@ bool splitKeyValue(const std::wstring& line, std::wstring& k, std::wstring& v) {
     return true;
 }
 
-struct PendingTask { Task t; int nameIndent; std::vector<PredRef> refs; int line; int predCol; };
+struct PendingTask { Task t; std::wstring resources; int resCol; int nameIndent; std::vector<PredRef> refs; int line; int predCol; };
 
 } // namespace
 
@@ -106,6 +107,7 @@ bool readGantt(const std::string& utf8In, Project& out, ParseError& err) {
             std::wstring name = lower(trim(tl.substr(1, tl.size() - 2)));
             if (name == L"projeto") sec = Sec::Project;
             else if (name == L"tarefas") sec = Sec::Tasks;
+            else if (name == L"recursos") sec = Sec::Resources;
             else if (name == L"impressao" || name == L"impress\u00E3o") sec = Sec::Print;
             else { sec = Sec::Unknown; p.extraSections.push_back(RawSection{ trim(tl.substr(1, tl.size() - 2)), {} }); }
             if (nl == all.size()) break;
@@ -131,6 +133,15 @@ bool readGantt(const std::string& utf8In, Project& out, ParseError& err) {
                 if (v.empty()) p.statusDate.reset();
                 else { Day d; if (!parseIso(v, d)) return fail(vcol, L"data inv\u00E1lida (use aaaa-mm-dd)"); p.statusDate = d; }
             } else p.extraProject.emplace_back(trim(line.substr(0, line.find(L'='))), v);
+            break;
+        }
+        case Sec::Resources: {
+            splitFields(line, fields, cols);
+            std::wstring name = cleanResourceName(fields[0]);
+            if (name.empty()) return fail(indentCol, L"falta o nome do recurso");
+            if (findResource(p, name) >= 0) return fail(indentCol, L"recurso \"" + name + L"\" repetido");
+            addResource(p, name);
+            for (size_t i = 1; i < fields.size(); ++i) p.resources.back().extra.push_back(trim(fields[i]));
             break;
         }
         case Sec::Print: {
@@ -182,6 +193,8 @@ bool readGantt(const std::string& utf8In, Project& out, ParseError& err) {
                 if (!parseBool(p.print.showBaseline)) return fail(vcol, L"use sim ou n\u00E3o");
             } else if (k == L"vinculos" || k == L"v\u00EDnculos") {
                 if (!parseBool(p.print.showLinks)) return fail(vcol, L"use sim ou n\u00E3o");
+            } else if (k == L"recursos") {
+                if (!parseBool(p.print.showResources)) return fail(vcol, L"use sim ou n\u00E3o");
             } else p.print.extra.emplace_back(trim(line.substr(0, line.find(L'='))), v);
             break;
         }
@@ -224,7 +237,9 @@ bool readGantt(const std::string& utf8In, Project& out, ParseError& err) {
             if (!field(6).empty()) { if (!parseIso(field(6), d)) return fail(col(6), L"in\u00EDcio da linha de base inv\u00E1lido (aaaa-mm-dd)"); t.blStart = d; }
             if (!field(7).empty()) { if (!parseIso(field(7), d)) return fail(col(7), L"t\u00E9rmino da linha de base inv\u00E1lido (aaaa-mm-dd)"); t.blFinish = d; }
             if (fields.size() > 8) t.notes = trim(fields[8]);
-            for (size_t i = 9; i < fields.size(); ++i) t.extra.push_back(trim(fields[i]));
+            pt.resources = field(9);
+            pt.resCol = col(9);
+            for (size_t i = 10; i < fields.size(); ++i) t.extra.push_back(trim(fields[i]));
             for (const auto& o : pend) if (o.t.uid == uid) return fail(cols[0], L"uid " + toWString(uid) + L" repetido");
             pend.push_back(std::move(pt));
             break;
@@ -251,6 +266,8 @@ bool readGantt(const std::string& utf8In, Project& out, ParseError& err) {
             pt.t.preds.push_back(Link{ r.ref, r.type, r.lag });
         }
         p.tasks.push_back(std::move(pt.t));
+        std::wstring rerr;
+        if (!setResourcesFromText(p, static_cast<int>(p.tasks.size()) - 1, pt.resources, rerr)) { err.line = pt.line; err.column = pt.resCol; err.message = rerr; return false; }
     }
     p.normalizeLevels();
     for (auto& t : p.tasks) if (t.duration < 0) t.duration = 1;
@@ -278,10 +295,20 @@ std::string writeGantt(const Project& p, bool crlf) {
     for (const auto& kv : p.extraProject) o += kv.first + L" = " + kv.second + eol;
     o += eol;
 
+    if (!p.resources.empty()) {
+        o += L"[recursos]"; o += eol;
+        for (const auto& r : p.resources) {
+            o += escapeField(r.name);
+            for (const auto& e : r.extra) o += L" | " + escapeField(e);
+            o += eol;
+        }
+        o += eol;
+    }
+
     // Tabela de tarefas com colunas alinhadas.
-    const size_t nf = 9;
+    const size_t nf = 10;
     std::vector<std::vector<std::wstring>> rows;
-    rows.push_back({ L"# uid", L"nome", L"dur", L"pred", L"%", L"restr", L"LB in\u00EDcio", L"LB t\u00E9rmino", L"notas" });
+    rows.push_back({ L"# uid", L"nome", L"dur", L"pred", L"%", L"restr", L"LB in\u00EDcio", L"LB t\u00E9rmino", L"notas", L"recursos" });
     size_t maxExtra = 0;
     for (const auto& t : p.tasks) {
         std::vector<std::wstring> r(nf);
@@ -296,6 +323,7 @@ std::string writeGantt(const Project& p, bool crlf) {
         r[6] = t.blStart ? formatIso(*t.blStart) : L"";
         r[7] = t.blFinish ? formatIso(*t.blFinish) : L"";
         r[8] = escapeField(t.notes);
+        r[9] = escapeField(resourcesText(p, t));
         for (const auto& e : t.extra) r.push_back(escapeField(e));
         maxExtra = std::max(maxExtra, t.extra.size());
         rows.push_back(std::move(r));
@@ -306,7 +334,7 @@ std::string writeGantt(const Project& p, bool crlf) {
     o += L"[tarefas]"; o += eol;
     for (const auto& r : rows) {
         // Último campo não vazio define até onde escrever.
-        size_t last = 7;
+        size_t last = 7;   // até a linha de base; notas e recursos só se houver
         for (size_t i = r.size(); i-- > 8;) if (!r[i].empty()) { last = i; break; }
         std::wstring line;
         for (size_t i = 0; i <= last; ++i) {
@@ -333,6 +361,7 @@ std::string writeGantt(const Project& p, bool crlf) {
     o += std::wstring(L"critico      = ") + (ps.showCritical ? L"sim" : L"nao") + eol;
     o += std::wstring(L"linha_base   = ") + (ps.showBaseline ? L"sim" : L"nao") + eol;
     o += std::wstring(L"vinculos     = ") + (ps.showLinks ? L"sim" : L"nao") + eol;
+    o += std::wstring(L"recursos     = ") + (ps.showResources ? L"sim" : L"nao") + eol;
     for (const auto& kv : ps.extra) o += kv.first + L" = " + kv.second + eol;
 
     for (const auto& s : p.extraSections) {

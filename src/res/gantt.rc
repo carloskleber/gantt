@@ -16,6 +16,8 @@ BEGIN
         MENUITEM "&Salvar\tCtrl+S",                ID_FILE_SAVE
         MENUITEM "Salvar &como...",                ID_FILE_SAVEAS
         MENUITEM SEPARATOR
+        MENUITEM "I&mportar XML do MS Project...", ID_FILE_IMPORT
+        MENUITEM SEPARATOR
         MENUITEM "Configurar &página...",          ID_FILE_PAGESETUP
         MENUITEM "&Visualizar impressão...",       ID_FILE_PREVIEW
         MENUITEM "&Imprimir...\tCtrl+P",           ID_FILE_PRINT
@@ -49,6 +51,7 @@ BEGIN
         MENUITEM "Caminho &crítico",               ID_VIEW_CRITICAL
         MENUITEM "&Linha de base",                 ID_VIEW_BASELINE
         MENUITEM "&Vínculos",                      ID_VIEW_LINKS
+        MENUITEM "&Recursos ao lado das barras",   ID_VIEW_RESOURCES
         MENUITEM SEPARATOR
         MENUITEM "&Aumentar zoom\tCtrl++",         ID_VIEW_ZOOMIN
         MENUITEM "&Diminuir zoom\tCtrl+-",         ID_VIEW_ZOOMOUT
@@ -60,23 +63,25 @@ BEGIN
             MENUITEM "Início",                     1314
             MENUITEM "Término",                    1315
             MENUITEM "Predecessoras",              1316
-            MENUITEM "% concluído",                1317
-            MENUITEM "Folga total",                1318
-            MENUITEM "Início LB",                  1319
-            MENUITEM "Término LB",                 1320
-            MENUITEM "Variação",                   1321
+            MENUITEM "Nomes dos recursos",         1317
+            MENUITEM "% concluído",                1318
+            MENUITEM "Folga total",                1319
+            MENUITEM "Início LB",                  1320
+            MENUITEM "Término LB",                 1321
+            MENUITEM "Variação",                   1322
         END
     END
     POPUP "&Projeto"
     BEGIN
         MENUITEM "&Propriedades do projeto...",    ID_PROJ_PROPS
+        MENUITEM "&Recursos...",                   ID_PROJ_RESOURCES
         MENUITEM SEPARATOR
         MENUITEM "&Definir linha de base",         ID_PROJ_SETBL
         MENUITEM "&Limpar linha de base",          ID_PROJ_CLEARBL
     END
     POPUP "Aj&uda"
     BEGIN
-        MENUITEM "&Sobre o Gantt...",              ID_HELP_ABOUT
+        MENUITEM "&Sobre o GanttASAP...",          ID_HELP_ABOUT
     END
 END
 
@@ -120,7 +125,7 @@ BEGIN
     PUSHBUTTON      "Cancelar", IDCANCEL, 202, 108, 50, 15
 END
 
-IDD_TASK DIALOGEX 0, 0, 300, 206
+IDD_TASK DIALOGEX 0, 0, 300, 234
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Informações da tarefa"
 FONT 9, "Segoe UI", 400, 0, 0x1
@@ -136,13 +141,17 @@ BEGIN
     EDITTEXT        IDC_PCT, 200, 66, 92, 13, ES_AUTOHSCROLL
     LTEXT           "Predecessoras (ex.: 3; 5II+2d; 7TT-1d):", -1, 8, 84, 200, 9
     EDITTEXT        IDC_PREDS, 8, 94, 284, 13, ES_AUTOHSCROLL
-    LTEXT           "Notas:", -1, 8, 112, 100, 9
-    EDITTEXT        IDC_NOTES, 8, 122, 284, 56, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL
-    DEFPUSHBUTTON   "OK", IDOK, 188, 184, 50, 15
-    PUSHBUTTON      "Cancelar", IDCANCEL, 242, 184, 50, 15
+    LTEXT           "Nomes dos recursos (ex.: Ana;Pedro[50%]):", -1, 8, 112, 180, 9
+    EDITTEXT        IDC_RES, 8, 122, 184, 13, ES_AUTOHSCROLL
+    LTEXT           "Acrescentar:", -1, 200, 112, 90, 9
+    COMBOBOX        IDC_RESPICK, 200, 122, 92, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Notas:", -1, 8, 140, 100, 9
+    EDITTEXT        IDC_NOTES, 8, 150, 284, 56, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL
+    DEFPUSHBUTTON   "OK", IDOK, 188, 212, 50, 15
+    PUSHBUTTON      "Cancelar", IDCANCEL, 242, 212, 50, 15
 END
 
-IDD_PAGESETUP DIALOGEX 0, 0, 300, 236
+IDD_PAGESETUP DIALOGEX 0, 0, 300, 252
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Configurar página"
 FONT 9, "Segoe UI", 400, 0, 0x1
@@ -159,30 +168,47 @@ BEGIN
     LTEXT           "até:", -1, 164, 52, 18, 9
     EDITTEXT        IDC_TO, 184, 50, 70, 13, ES_AUTOHSCROLL
     LTEXT           "(vazio = projeto inteiro)", -1, 8, 66, 200, 9
-    GROUPBOX        "Colunas da tabela", -1, 8, 80, 284, 82
-    AUTOCHECKBOX    "Nº", IDC_COL0+0, 16, 92, 120, 10
-    AUTOCHECKBOX    "UID", IDC_COL0+1, 16, 104, 120, 10
-    AUTOCHECKBOX    "Nome da tarefa", IDC_COL0+2, 16, 116, 120, 10
-    AUTOCHECKBOX    "Duração", IDC_COL0+3, 16, 128, 120, 10
-    AUTOCHECKBOX    "Início", IDC_COL0+4, 16, 140, 120, 10
-    AUTOCHECKBOX    "Término", IDC_COL0+5, 16, 152, 120, 10
-    AUTOCHECKBOX    "Predecessoras", IDC_COL0+6, 152, 92, 120, 10
-    AUTOCHECKBOX    "% concluído", IDC_COL0+7, 152, 104, 120, 10
-    AUTOCHECKBOX    "Folga total", IDC_COL0+8, 152, 116, 120, 10
-    AUTOCHECKBOX    "Início LB", IDC_COL0+9, 152, 128, 120, 10
-    AUTOCHECKBOX    "Término LB", IDC_COL0+10, 152, 140, 120, 10
-    AUTOCHECKBOX    "Variação", IDC_COL0+11, 152, 152, 120, 10
-    GROUPBOX        "Gráfico", -1, 8, 168, 284, 36
-    AUTOCHECKBOX    "Caminho crítico em vermelho", IDC_SHOWCRIT, 16, 182, 110, 10
-    AUTOCHECKBOX    "Linha de base", IDC_SHOWBL, 130, 182, 70, 10
-    AUTOCHECKBOX    "Vínculos", IDC_SHOWLINKS, 210, 182, 70, 10
-    DEFPUSHBUTTON   "OK", IDOK, 188, 214, 50, 15
-    PUSHBUTTON      "Cancelar", IDCANCEL, 242, 214, 50, 15
+    GROUPBOX        "Colunas da tabela", -1, 8, 80, 284, 98
+    AUTOCHECKBOX    "Nº", IDC_COL0+0, 16, 91, 120, 10
+    AUTOCHECKBOX    "UID", IDC_COL0+1, 16, 103, 120, 10
+    AUTOCHECKBOX    "Nome da tarefa", IDC_COL0+2, 16, 115, 120, 10
+    AUTOCHECKBOX    "Duração", IDC_COL0+3, 16, 127, 120, 10
+    AUTOCHECKBOX    "Início", IDC_COL0+4, 16, 139, 120, 10
+    AUTOCHECKBOX    "Término", IDC_COL0+5, 16, 151, 120, 10
+    AUTOCHECKBOX    "Predecessoras", IDC_COL0+6, 16, 163, 120, 10
+    AUTOCHECKBOX    "Nomes dos recursos", IDC_COL0+7, 152, 91, 120, 10
+    AUTOCHECKBOX    "% concluído", IDC_COL0+8, 152, 103, 120, 10
+    AUTOCHECKBOX    "Folga total", IDC_COL0+9, 152, 115, 120, 10
+    AUTOCHECKBOX    "Início LB", IDC_COL0+10, 152, 127, 120, 10
+    AUTOCHECKBOX    "Término LB", IDC_COL0+11, 152, 139, 120, 10
+    AUTOCHECKBOX    "Variação", IDC_COL0+12, 152, 151, 120, 10
+    GROUPBOX        "Gráfico", -1, 8, 182, 284, 40
+    AUTOCHECKBOX    "Caminho crítico em vermelho", IDC_SHOWCRIT, 16, 193, 120, 10
+    AUTOCHECKBOX    "Linha de base", IDC_SHOWBL, 152, 193, 120, 10
+    AUTOCHECKBOX    "Vínculos", IDC_SHOWLINKS, 16, 206, 120, 10
+    AUTOCHECKBOX    "Recursos ao lado das barras", IDC_SHOWRES, 152, 206, 120, 10
+    DEFPUSHBUTTON   "OK", IDOK, 188, 230, 50, 15
+    PUSHBUTTON      "Cancelar", IDCANCEL, 242, 230, 50, 15
+END
+
+IDD_RESOURCES DIALOGEX 0, 0, 240, 176
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Recursos do projeto"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LISTBOX         IDC_RESLIST, 8, 8, 160, 116, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+    PUSHBUTTON      "Adicionar", IDC_RESADD, 176, 8, 56, 15
+    PUSHBUTTON      "Renomear", IDC_RESREN, 176, 27, 56, 15
+    PUSHBUTTON      "Excluir", IDC_RESDEL, 176, 46, 56, 15
+    LTEXT           "Nome:", -1, 8, 129, 60, 9
+    EDITTEXT        IDC_NAME, 8, 138, 160, 13, ES_AUTOHSCROLL
+    DEFPUSHBUTTON   "OK", IDOK, 128, 156, 50, 15
+    PUSHBUTTON      "Cancelar", IDCANCEL, 182, 156, 50, 15
 END
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION 0,2,0,0
+PRODUCTVERSION 0,2,0,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -190,10 +216,10 @@ BEGIN
     BEGIN
         BLOCK "041604B0"
         BEGIN
-            VALUE "FileDescription", "Gantt - cronogramas e gráficos de Gantt"
-            VALUE "FileVersion", "0.1.0"
-            VALUE "ProductName", "Gantt"
-            VALUE "ProductVersion", "0.1.0"
+            VALUE "FileDescription", "GanttASAP - cronogramas e gráficos de Gantt"
+            VALUE "FileVersion", "0.2.0"
+            VALUE "ProductName", "GanttASAP"
+            VALUE "ProductVersion", "0.2.0"
             VALUE "LegalCopyright", "Licença MIT"
         END
     END

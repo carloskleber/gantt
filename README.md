@@ -14,8 +14,10 @@ Programa para Windows que monta cronogramas, calcula as datas pelo método do ca
   - **Início**: digitar uma data cria a restrição "não iniciar antes de"; apagar remove.
   - **Predecessoras** pelo número da linha, como no MS Project: `3`, `3TI`, `5II+2d`, `7TT-1d`, `8IT`, separadas por `;`.
 - Atalhos: `Ins` inserir, `Del` excluir, `Alt+Shift+→/←` rebaixar/elevar nível, `Alt+Shift+↑/↓` mover, `F2` editar célula, `Shift+F2` informações da tarefa, `Ctrl+Z/Y`, `Ctrl+S`, `Ctrl+P`, `Ctrl+roda` zoom da escala de tempo.
+- **Nomes dos recursos**: responsáveis pela tarefa, como no MS Project: `Ana;Pedro[50%]`. Nome novo cria o recurso; **Projeto > Recursos** renomeia e exclui.
+- **Arquivo > Importar XML do MS Project** (ou abra/arraste o `.xml`). No MS Project: *Salvar como > Formato XML*. As datas são mantidas; durações e defasagens passam a dias corridos. Exemplo: [examples/ms-project.xml](examples/ms-project.xml).
 - **Projeto > Definir linha de base** grava início e término atuais; a barra cinza mostra a linha de base.
-- **Arquivo > Visualizar impressão** mostra as páginas. Para PDF, imprima na impressora "Microsoft Print to PDF".
+- **Arquivo > Visualizar impressão** mostra as páginas. Para PDF, imprima na impressora "Microsoft Print to PDF", ou use `gantt.exe arquivo.gantt /pdf saida.pdf`.
 - Exemplo: [examples/subestacao.gantt](examples/subestacao.gantt).
 
 ## Formato `.gantt`
@@ -49,7 +51,7 @@ cmake --build build-mingw
 
 ## Estrutura
 
-- `src/core/` C++20 portátil, sem `<windows.h>`: datas, modelo, CPM, arquivo `.gantt`, edição, desfazer.
+- `src/core/` C++20 portátil, sem `<windows.h>`: datas, modelo, CPM, arquivo `.gantt`, importação do MS Project, recursos, edição, desfazer.
 - `src/win/` Win32 + GDI: janela principal, grade, gráfico, impressão e visualização prévia, diálogos.
 - `src/res/` menu, atalhos, diálogos, ícone e manifesto.
 - `tests/` testes do núcleo.

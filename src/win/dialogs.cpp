@@ -2,6 +2,7 @@
 #include "app.hpp"
 #include "views.hpp"
 #include "../core/edit.hpp"
+#include "../core/resources.hpp"
 #include "../core/text.hpp"
 #include "../res/resource.h"
 #include <algorithm>
@@ -21,7 +22,7 @@ std::wstring getText(HWND dlg, int id) {
 void setText(HWND dlg, int id, const std::wstring& s) { SetDlgItemTextW(dlg, id, s.c_str()); }
 
 bool fail(HWND dlg, int id, const std::wstring& msg) {
-    MessageBoxW(dlg, msg.c_str(), L"Gantt", MB_ICONWARNING);
+    MessageBoxW(dlg, msg.c_str(), L"GanttASAP", MB_ICONWARNING);
     SetFocus(GetDlgItem(dlg, id));
     SendDlgItemMessageW(dlg, id, EM_SETSEL, 0, -1);
     return false;
@@ -97,8 +98,9 @@ bool applyTask(HWND dlg, Project& p, int row) {
             if (!parseBr(sn, dd, civilFromDays(t.es).y)) return fail(dlg, IDC_SNET, L"Data inv\u00E1lida (dd/mm/aaaa).");
             t.snet = dd;
         }
-        if (!setPredsFromText(p, row, getText(dlg, IDC_PREDS), err)) return fail(dlg, IDC_PREDS, L"Predecessoras: " + err + L".");
     }
+    if (!setPredsFromText(p, row, getText(dlg, IDC_PREDS), err)) return fail(dlg, IDC_PREDS, L"Predecessoras: " + err + L".");
+    if (!setResourcesFromText(p, row, getText(dlg, IDC_RES), err)) return fail(dlg, IDC_RES, L"Recursos: " + err + L".");
     return true;
 }
 
@@ -115,16 +117,28 @@ INT_PTR CALLBACK taskProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         setText(dlg, IDC_DURATION, toWString(t.summary ? t.displayDuration() : t.duration));
         setText(dlg, IDC_SNET, t.snet ? formatBr(*t.snet) : L"");
         setText(dlg, IDC_PREDS, predsText(g.proj, s_taskRow));
+        setText(dlg, IDC_RES, resourcesText(g.proj, t));
+        for (const auto& r : g.proj.resources) SendDlgItemMessageW(dlg, IDC_RESPICK, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(r.name.c_str()));
+        EnableWindow(GetDlgItem(dlg, IDC_RESPICK), !g.proj.resources.empty());
         setText(dlg, IDC_PCT, toWString(t.summary ? t.pctCalc : t.pct));
         std::wstring notes;
         for (wchar_t c : t.notes) { if (c == L'\n') notes += L"\r\n"; else notes.push_back(c); }
         setText(dlg, IDC_NOTES, notes);
         if (t.summary) {
-            for (int id : { IDC_DURATION, IDC_SNET, IDC_PREDS, IDC_PCT }) EnableWindow(GetDlgItem(dlg, id), FALSE);
+            for (int id : { IDC_DURATION, IDC_SNET, IDC_PCT }) EnableWindow(GetDlgItem(dlg, id), FALSE);
         }
         return TRUE;
     }
     case WM_COMMAND:
+        if (LOWORD(wp) == IDC_RESPICK && HIWORD(wp) == CBN_SELCHANGE) {      // acrescenta o recurso escolhido
+            int sel = static_cast<int>(SendDlgItemMessageW(dlg, IDC_RESPICK, CB_GETCURSEL, 0, 0));
+            if (sel >= 0 && sel < static_cast<int>(g.proj.resources.size())) {
+                std::wstring cur = trim(getText(dlg, IDC_RES));
+                if (!cur.empty() && cur.back() != L';') cur += L";";
+                setText(dlg, IDC_RES, cur + g.proj.resources[static_cast<size_t>(sel)].name);
+            }
+            return TRUE;
+        }
         if (LOWORD(wp) == IDOK) {
             Project test = g.proj;
             if (!applyTask(dlg, test, s_taskRow)) return TRUE;
@@ -134,6 +148,60 @@ INT_PTR CALLBACK taskProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         }
         if (LOWORD(wp) == IDCANCEL) { EndDialog(dlg, IDCANCEL); return TRUE; }
         break;
+    }
+    return FALSE;
+}
+
+// ------------------------------------------------------------------ recursos
+
+Project* s_resProj = nullptr;      // cópia em edição
+
+void fillResources(HWND dlg, int sel) {
+    HWND lb = GetDlgItem(dlg, IDC_RESLIST);
+    SendMessageW(lb, LB_RESETCONTENT, 0, 0);
+    for (const auto& r : s_resProj->resources) {
+        size_t n = 0;
+        for (const auto& t : s_resProj->tasks) for (const auto& a : t.assigned) if (a.res == r.uid) ++n;
+        std::wstring s = r.name + L"   (" + toWString(static_cast<long long>(n)) + (n == 1 ? L" tarefa)" : L" tarefas)");
+        SendMessageW(lb, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s.c_str()));
+    }
+    int cnt = static_cast<int>(s_resProj->resources.size());
+    sel = std::min(sel, cnt - 1);
+    SendMessageW(lb, LB_SETCURSEL, static_cast<WPARAM>(sel), 0);
+    setText(dlg, IDC_NAME, sel >= 0 ? s_resProj->resources[static_cast<size_t>(sel)].name : L"");
+    EnableWindow(GetDlgItem(dlg, IDC_RESREN), sel >= 0);
+    EnableWindow(GetDlgItem(dlg, IDC_RESDEL), sel >= 0);
+}
+
+INT_PTR CALLBACK resourcesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
+    if (msg == WM_INITDIALOG) { fillResources(dlg, 0); return TRUE; }
+    if (msg != WM_COMMAND) return FALSE;
+    int sel = static_cast<int>(SendDlgItemMessageW(dlg, IDC_RESLIST, LB_GETCURSEL, 0, 0));
+    bool has = sel >= 0 && sel < static_cast<int>(s_resProj->resources.size());
+    std::wstring name = cleanResourceName(getText(dlg, IDC_NAME));
+    switch (LOWORD(wp)) {
+    case IDC_RESLIST:
+        if (HIWORD(wp) == LBN_SELCHANGE && has) setText(dlg, IDC_NAME, s_resProj->resources[static_cast<size_t>(sel)].name);
+        return TRUE;
+    case IDC_RESADD:
+        if (name.empty()) fail(dlg, IDC_NAME, L"Informe o nome do recurso.");
+        else if (findResource(*s_resProj, name) >= 0) fail(dlg, IDC_NAME, L"J\u00E1 existe o recurso \"" + name + L"\".");
+        else { addResource(*s_resProj, name); fillResources(dlg, static_cast<int>(s_resProj->resources.size()) - 1); }
+        return TRUE;
+    case IDC_RESREN:
+        if (has) {
+            std::wstring err;
+            if (renameResource(*s_resProj, s_resProj->resources[static_cast<size_t>(sel)].uid, name, err)) fillResources(dlg, sel);
+            else fail(dlg, IDC_NAME, L"N\u00E3o foi poss\u00EDvel renomear: " + err + L".");
+        }
+        return TRUE;
+    case IDC_RESDEL:
+        if (has) { removeResource(*s_resProj, s_resProj->resources[static_cast<size_t>(sel)].uid); fillResources(dlg, sel); }
+        return TRUE;
+    case IDOK:
+    case IDCANCEL:
+        EndDialog(dlg, LOWORD(wp));
+        return TRUE;
     }
     return FALSE;
 }
@@ -159,6 +227,7 @@ INT_PTR CALLBACK pageProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         CheckDlgButton(dlg, IDC_SHOWCRIT, ps.showCritical ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(dlg, IDC_SHOWBL, ps.showBaseline ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(dlg, IDC_SHOWLINKS, ps.showLinks ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(dlg, IDC_SHOWRES, ps.showResources ? BST_CHECKED : BST_UNCHECKED);
         return TRUE;
     }
     case WM_COMMAND:
@@ -188,6 +257,7 @@ INT_PTR CALLBACK pageProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             n.showCritical = IsDlgButtonChecked(dlg, IDC_SHOWCRIT) == BST_CHECKED;
             n.showBaseline = IsDlgButtonChecked(dlg, IDC_SHOWBL) == BST_CHECKED;
             n.showLinks = IsDlgButtonChecked(dlg, IDC_SHOWLINKS) == BST_CHECKED;
+            n.showResources = IsDlgButtonChecked(dlg, IDC_SHOWRES) == BST_CHECKED;
             tryEdit([&](Project& p) { p.print = n; return true; });
             EndDialog(dlg, IDOK);
             return TRUE;
@@ -210,6 +280,15 @@ bool taskDialog(HWND owner, int row) {
     if (row < 0 || row >= g.rows()) return false;
     s_taskRow = row;
     return DialogBoxParamW(g.inst, MAKEINTRESOURCEW(IDD_TASK), owner, taskProc, 0) == IDOK;
+}
+
+bool resourcesDialog(HWND owner) {
+    gridCommitEdit();
+    Project copy = g.proj;
+    s_resProj = &copy;
+    bool ok = DialogBoxParamW(g.inst, MAKEINTRESOURCEW(IDD_RESOURCES), owner, resourcesProc, 0) == IDOK;
+    s_resProj = nullptr;
+    return ok && tryEdit([&](Project& p) { p = std::move(copy); return true; });
 }
 
 bool pageSetupDialog(HWND owner) {

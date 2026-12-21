@@ -39,6 +39,7 @@ void paint(HWND hwnd) {
     o.critical = g.showCritical;
     o.baseline = g.showBaseline;
     o.links = g.showLinks;
+    o.resources = g.showResources;
     o.selFirst = g.selFirst();
     o.selLast = g.selLast();
     {

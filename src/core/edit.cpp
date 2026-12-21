@@ -1,5 +1,6 @@
 #include "edit.hpp"
 #include "predtext.hpp"
+#include "resources.hpp"
 #include "schedule.hpp"
 #include "text.hpp"
 #include <algorithm>
@@ -107,7 +108,7 @@ bool isReadOnly(const Project& p, int row, Col c) {
     const Task& t = p.tasks[row];
     switch (c) {
         case Col::Row: case Col::Uid: case Col::Float: case Col::Variance: return true;
-        case Col::Duration: case Col::Start: case Col::Finish: case Col::Pct: case Col::Preds: return t.summary;
+        case Col::Duration: case Col::Start: case Col::Finish: case Col::Pct: return t.summary;
         default: return false;
     }
 }
@@ -133,6 +134,7 @@ std::wstring cellText(const Project& p, int row, Col c) {
         case Col::Start:    return formatBr(t.displayStart());
         case Col::Finish:   return formatBr(t.displayFinish());
         case Col::Preds:    return predsText(p, row);
+        case Col::Resources: return resourcesText(p, t);
         case Col::Pct:      return toWString(t.summary ? t.pctCalc : t.pct) + L"%";
         case Col::Float:    return days(t.totalFloat);
         case Col::BlStart:  return t.blStart ? formatBr(*t.blStart) : L"";
@@ -163,7 +165,12 @@ bool setPredsFromText(Project& p, int row, const std::wstring& text, std::wstrin
     for (const auto& r : refs) {
         if (r.ref < 1 || r.ref > n) { err = L"n\u00E3o existe a tarefa " + toWString(r.ref); return false; }
         if (r.ref - 1 == row) { err = L"a tarefa n\u00E3o pode depender de si mesma"; return false; }
-        if (p.tasks[r.ref - 1].summary) { err = L"v\u00EDnculo com tarefa-resumo (" + toWString(r.ref) + L") n\u00E3o \u00E9 suportado nesta vers\u00E3o"; return false; }
+        if (!linkAllowed(p, r.ref - 1, row, r.type)) {
+            err = p.tasks[row].summary && r.type != LinkType::FS && r.type != LinkType::SS
+                ? L"tarefa-resumo s\u00F3 aceita predecessoras TI ou II"
+                : L"n\u00E3o \u00E9 poss\u00EDvel vincular um resumo \u00E0s pr\u00F3prias subtarefas";
+            return false;
+        }
         links.push_back(Link{ p.tasks[r.ref - 1].uid, r.type, r.lag });
     }
     if (wouldCreateCycle(p, row, links)) { err = L"esse v\u00EDnculo cria um ciclo de depend\u00EAncias"; return false; }
@@ -206,6 +213,8 @@ bool setCell(Project& p, int row, Col c, const std::wstring& textIn, std::wstrin
     }
     case Col::Preds:
         return setPredsFromText(p, row, text, err);
+    case Col::Resources:
+        return setResourcesFromText(p, row, text, err);
     case Col::Pct: {
         std::wstring s = text;
         if (!s.empty() && s.back() == L'%') s.pop_back();

@@ -3,6 +3,7 @@
 #include "views.hpp"
 #include "../core/edit.hpp"
 #include "../core/gantt_file.hpp"
+#include "../core/mspdi.hpp"
 #include "../core/text.hpp"
 #include "../res/resource.h"
 #include <objbase.h>
@@ -59,13 +60,13 @@ static std::wstring fileTitle() {
 }
 
 void updateTitle() {
-    std::wstring t = fileTitle() + (g.hist.isDirty() ? L"*" : L"") + L" - Gantt";
+    std::wstring t = fileTitle() + (g.hist.isDirty() ? L"*" : L"") + L" - GanttASAP";
     SetWindowTextW(g.main, t.c_str());
 }
 
 void updateStatus() {
     if (!g.status) return;
-    std::wstring a = L"T\u00E9rmino: " + (g.proj.tasks.empty() ? std::wstring(L"-") : formatBr(g.proj.finish > g.proj.start ? g.proj.finish - 1 : g.proj.start));
+    std::wstring a = L"T\u00E9rmino: " + (g.proj.tasks.empty() ? std::wstring(L"-") : formatBr(g.proj.lastDay));
     std::wstring b = toWString(g.rows()) + (g.rows() == 1 ? L" tarefa" : L" tarefas");
     std::wstring c = !g.lastError.empty() ? g.lastError : g.sched.message();
     SendMessageW(g.status, SB_SETTEXTW, 0, reinterpret_cast<LPARAM>(a.c_str()));
@@ -127,22 +128,48 @@ static void newProject() {
     resetView();
 }
 
+static void message(const std::wstring& text, UINT icon, const wchar_t* title = L"GanttASAP") {
+    if (!g.quiet) MessageBoxW(g.main, text.c_str(), title, icon);
+}
+
+// Vira um documento novo, ainda não salvo; o .xml original não é alterado.
+static bool importXml(const std::wstring& path, const std::string& data) {
+    Project p; ImportReport rep; std::wstring err;
+    if (!importMspdi(data, p, rep, err)) {
+        message(L"N\u00E3o foi poss\u00EDvel importar " + path + L"\n\n" + err + L".", MB_ICONERROR);
+        return false;
+    }
+    g.proj = std::move(p);
+    g.path.clear();
+    resetView();
+    g.hist.markDirty();
+    updateTitle();
+    message(rep.text(), MB_ICONINFORMATION, L"Importar do MS Project");
+    return true;
+}
+
 bool openFile(const std::wstring& path) {
     std::string data;
     if (!readAll(path, data)) {
-        MessageBoxW(g.main, (L"N\u00E3o foi poss\u00EDvel abrir o arquivo:\n" + path).c_str(), L"Gantt", MB_ICONERROR);
+        message(L"N\u00E3o foi poss\u00EDvel abrir o arquivo:\n" + path, MB_ICONERROR);
+        return false;
+    }
+    if (looksLikeXml(data)) return importXml(path, data);
+    if (looksLikeMpp(data)) {
+        message(L"Este \u00E9 um arquivo bin\u00E1rio do MS Project (.mpp), que o GanttASAP n\u00E3o l\u00EA.\n\n"
+                            L"No MS Project, use Arquivo > Salvar como e escolha \"Formato XML (*.xml)\"; depois importe o .xml aqui.", MB_ICONINFORMATION);
         return false;
     }
     Project p; ParseError err;
     if (!readGantt(data, p, err)) {
-        MessageBoxW(g.main, (L"Erro ao ler " + path + L"\n\n" + err.text()).c_str(), L"Gantt", MB_ICONERROR);
+        message(L"Erro ao ler " + path + L"\n\n" + err.text(), MB_ICONERROR);
         return false;
     }
     g.proj = std::move(p);
     wchar_t full[MAX_PATH * 2];
     DWORD n = GetFullPathNameW(path.c_str(), MAX_PATH * 2, full, nullptr);
     g.path = (n > 0 && n < MAX_PATH * 2) ? std::wstring(full) : path;
-    addRecent(g.path);
+    if (!g.quiet) addRecent(g.path);
     resetView();
     return true;
 }
@@ -150,7 +177,7 @@ bool openFile(const std::wstring& path) {
 static bool saveTo(const std::wstring& path) {
     gridCommitEdit();
     if (!writeAll(path, writeGantt(g.proj, true))) {
-        MessageBoxW(g.main, (L"N\u00E3o foi poss\u00EDvel salvar em:\n" + path).c_str(), L"Gantt", MB_ICONERROR);
+        MessageBoxW(g.main, (L"N\u00E3o foi poss\u00EDvel salvar em:\n" + path).c_str(), L"GanttASAP", MB_ICONERROR);
         return false;
     }
     g.path = path;
@@ -160,7 +187,7 @@ static bool saveTo(const std::wstring& path) {
     return true;
 }
 
-static bool fileDialog(bool save, std::wstring& path) {
+static bool fileDialog(bool save, std::wstring& path, bool xml = false) {
     wchar_t buf[MAX_PATH * 2] = L"";
     if (save) {
         std::wstring def = g.path.empty() ? g.proj.name : path;
@@ -170,7 +197,8 @@ static bool fileDialog(bool save, std::wstring& path) {
     OPENFILENAMEW of{};
     of.lStructSize = sizeof(of);
     of.hwndOwner = g.main;
-    of.lpstrFilter = L"Cronogramas Gantt (*.gantt)\0*.gantt\0Todos os arquivos (*.*)\0*.*\0";
+    of.lpstrFilter = L"Cronogramas GanttASAP (*.gantt)\0*.gantt\0XML do MS Project (*.xml)\0*.xml\0Todos os arquivos (*.*)\0*.*\0";
+    if (xml) of.lpstrFilter = L"XML do MS Project (*.xml)\0*.xml\0Todos os arquivos (*.*)\0*.*\0";
     of.lpstrFile = buf;
     of.nMaxFile = MAX_PATH * 2;
     of.lpstrDefExt = L"gantt";
@@ -192,7 +220,7 @@ static bool confirmDiscard() {
     gridCommitEdit();
     if (!g.hist.isDirty()) return true;
     std::wstring msg = L"Salvar as altera\u00E7\u00F5es em \"" + fileTitle() + L"\"?";
-    int r = MessageBoxW(g.main, msg.c_str(), L"Gantt", MB_YESNOCANCEL | MB_ICONQUESTION);
+    int r = MessageBoxW(g.main, msg.c_str(), L"GanttASAP", MB_YESNOCANCEL | MB_ICONQUESTION);
     if (r == IDCANCEL) return false;
     if (r == IDYES) return save(false);
     return true;
@@ -245,6 +273,7 @@ static void updateMenus(HMENU m) {
     ck(ID_VIEW_CRITICAL, g.showCritical);
     ck(ID_VIEW_BASELINE, g.showBaseline);
     ck(ID_VIEW_LINKS, g.showLinks);
+    ck(ID_VIEW_RESOURCES, g.showResources);
     for (int c = 0; c < static_cast<int>(Col::Count); ++c)
         ck(ID_VIEW_COL + c, std::find(g.cols.begin(), g.cols.end(), static_cast<Col>(c)) != g.cols.end());
 }
@@ -302,6 +331,12 @@ static void onCommand(HWND hwnd, int id) {
         if (fileDialog(false, p)) openFile(p);
         break;
     }
+    case ID_FILE_IMPORT: {
+        if (!confirmDiscard()) break;
+        std::wstring p;
+        if (fileDialog(false, p, true)) openFile(p);
+        break;
+    }
     case ID_FILE_SAVE: save(false); break;
     case ID_FILE_SAVEAS: save(true); break;
     case ID_FILE_PAGESETUP: pageSetupDialog(hwnd); break;
@@ -346,9 +381,11 @@ static void onCommand(HWND hwnd, int id) {
     case ID_VIEW_CRITICAL: g.showCritical = !g.showCritical; saveConfig(); InvalidateRect(g.chart, nullptr, FALSE); break;
     case ID_VIEW_BASELINE: g.showBaseline = !g.showBaseline; saveConfig(); InvalidateRect(g.chart, nullptr, FALSE); break;
     case ID_VIEW_LINKS: g.showLinks = !g.showLinks; saveConfig(); InvalidateRect(g.chart, nullptr, FALSE); break;
+    case ID_VIEW_RESOURCES: g.showResources = !g.showResources; saveConfig(); InvalidateRect(g.chart, nullptr, FALSE); break;
     case ID_VIEW_ZOOMIN: { RECT rc; GetClientRect(g.chart, &rc); setZoom(g.zoom + 1, rc.right / 2); break; }
     case ID_VIEW_ZOOMOUT: { RECT rc; GetClientRect(g.chart, &rc); setZoom(g.zoom - 1, rc.right / 2); break; }
     case ID_PROJ_PROPS: projectDialog(hwnd); break;
+    case ID_PROJ_RESOURCES: resourcesDialog(hwnd); break;
     case ID_PROJ_SETBL:
         if (g.proj.tasks.empty()) break;
         if (MessageBoxW(hwnd, L"Copiar o in\u00EDcio e o t\u00E9rmino atuais de todas as tarefas para a linha de base?\nA linha de base anterior ser\u00E1 substitu\u00EDda.",
@@ -357,8 +394,8 @@ static void onCommand(HWND hwnd, int id) {
         break;
     case ID_PROJ_CLEARBL: tryEdit([](Project& p) { clearBaseline(p); return true; }); break;
     case ID_HELP_ABOUT:
-        MessageBoxW(hwnd, L"Gantt 0.1\n\nCronogramas pelo m\u00E9todo do caminho cr\u00EDtico, em dias corridos.\n"
-                          L"Licen\u00E7a MIT.\nhttps://github.com/carloskleber/gantt", L"Sobre o Gantt", MB_ICONINFORMATION);
+        MessageBoxW(hwnd, L"GanttASAP 0.2\nGantt, As Simple As Possible\n\nCronogramas pelo m\u00E9todo do caminho cr\u00EDtico, em dias corridos.\n"
+                          L"Licen\u00E7a MIT.\nhttps://github.com/carloskleber/gantt", L"Sobre o GanttASAP", MB_ICONINFORMATION);
         break;
     }
 }
@@ -523,14 +560,22 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     wc.lpszClassName = L"GanttMain";
     if (!RegisterClassExW(&wc) || !registerGridClass(inst) || !registerChartClass(inst) || !registerPreviewClass(inst)) return 1;
 
-    HWND hwnd = CreateWindowExW(0, L"GanttMain", L"Gantt", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+    HWND hwnd = CreateWindowExW(0, L"GanttMain", L"GanttASAP", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                 CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, nullptr, nullptr, inst, nullptr);
     if (!hwnd) return 1;
 
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     bool opened = false;
+    // "gantt.exe arquivo /pdf saida.pdf": gera o PDF e sai, sem janela nem diálogos.
+    bool pdf = argv && argc > 3 && lstrcmpiW(argv[2], L"/pdf") == 0;
+    g.quiet = pdf;
     if (argv && argc > 1) opened = openFile(argv[1]);
+    if (pdf) {
+        wchar_t full[MAX_PATH * 2];   // o spooler não usa a pasta atual do programa
+        DWORD n = GetFullPathNameW(argv[3], MAX_PATH * 2, full, nullptr);
+        return opened && n > 0 && n < MAX_PATH * 2 && printToPdf(full) ? 0 : 2;
+    }
     if (argv) LocalFree(argv);
     if (!opened) {
         g.proj = Project();
