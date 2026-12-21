@@ -20,10 +20,10 @@ Texto UTF-8, uma tarefa por linha, campos separados por `|`. O recuo do nome (2 
 
 ## Compilar
 
-Windows, com Visual Studio 2022 ou Build Tools (gratuito) e CMake:
+Windows, com Visual Studio 2022 ou mais novo (ou as Build Tools, gratuitas) e CMake. O CMake usa a versão mais recente instalada:
 
 ```
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake -S . -B build -A x64
 cmake --build build --config Release
 ctest --test-dir build -C Release
 ```
