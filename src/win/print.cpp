@@ -112,7 +112,7 @@ void drawPage(HDC dc, const Pagination& pg, int page, double k, int ox, int oy) 
     int vp = page / pg.strips, strip = page % pg.strips;
 
     // Cabeçalho
-    HFONT big = font(k, 17, true), norm = font(k, 12, false), small = font(k, 11, false);
+    HFONT big = font(k, 17, true), norm = font(k, 12, false), fontSmall = font(k, 11, false);
     std::wstring title = g.proj.name.empty() ? L"Cronograma" : g.proj.name;
     drawText(dc, title, RECT{ X(0), Y(0), X(pg.areaW * 0.62), Y(26) }, DT_LEFT | DT_BOTTOM | DT_END_ELLIPSIS, big);
     if (!g.proj.client.empty())
@@ -179,9 +179,9 @@ void drawPage(HDC dc, const Pagination& pg, int page, double k, int ox, int oy) 
         r.legend(X(0), Y(fy + kPageFooter96 / 2.0));
     }
     std::wstring pgTxt = L"P\u00E1gina " + toWString(page + 1) + L" de " + toWString(pg.pages());
-    drawText(dc, pgTxt, RECT{ X(pg.areaW * 0.6), Y(fy), X(pg.areaW), Y(pg.areaH) }, DT_RIGHT | DT_VCENTER, small);
-    drawText(dc, L"Impresso em " + formatBr(today()), RECT{ X(pg.areaW * 0.55), Y(fy), X(pg.areaW * 0.8), Y(pg.areaH) }, DT_CENTER | DT_VCENTER, small);
-    DeleteObject(big); DeleteObject(norm); DeleteObject(small);
+    drawText(dc, pgTxt, RECT{ X(pg.areaW * 0.6), Y(fy), X(pg.areaW), Y(pg.areaH) }, DT_RIGHT | DT_VCENTER, fontSmall);
+    drawText(dc, L"Impresso em " + formatBr(today()), RECT{ X(pg.areaW * 0.55), Y(fy), X(pg.areaW * 0.8), Y(pg.areaH) }, DT_CENTER | DT_VCENTER, fontSmall);
+    DeleteObject(big); DeleteObject(norm); DeleteObject(fontSmall);
 }
 
 // ------------------------------------------------------------------ visualização prévia
