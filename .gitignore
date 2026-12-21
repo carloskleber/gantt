@@ -1,2 +1,4 @@
 build*/
 *.gantt.tmp
+.history/
+dist/gantt.exe

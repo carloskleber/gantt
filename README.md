@@ -1,10 +1,14 @@
-# Gantt
+# GanttASAP - Gantt, As Simple As Possible
 
-Programa para Windows que monta cronogramas, calcula as datas pelo método do caminho crítico (CPM) e imprime gráficos de Gantt. Um único `.exe`, sem instalador e sem runtime extra (.NET, Java, VC++ Redistributable etc.). Projeto descrito em [docs/SDD.md](docs/SDD.md).
+Programa para Windows que monta cronogramas, calcula as datas pelo método do caminho crítico (CPM) e imprime. Um único `.exe`, sem instalador e sem runtime extra (até o momento, sem necessidade de DLL). Projeto descrito em [docs/SDD.md](docs/SDD.md).
+
+## Requisito
+
+- Versão recente do Windows 11.
 
 ## Uso
 
-- Baixe o `gantt.exe` (GitHub Releases ou artefato do CI) e execute. Para abrir um arquivo: `gantt.exe arquivo.gantt`, arrastar o arquivo para a janela, ou **Arquivo > Abrir**.
+- Baixe o `gantt.exe` e execute. Para abrir um arquivo: `gantt.exe arquivo.gantt`, arrastar o arquivo para a janela, ou **Arquivo > Abrir**.
 - Digite na grade como numa planilha. A última linha em branco cria uma tarefa nova.
   - **Duração** em dias corridos (`5` ou `5d`); `0` é marco.
   - **Início**: digitar uma data cria a restrição "não iniciar antes de"; apagar remove.
@@ -22,7 +26,7 @@ Texto UTF-8, uma tarefa por linha, campos separados por `|`. O recuo do nome (2 
 
 Windows, com Visual Studio 2022 ou mais novo (ou as Build Tools, gratuitas) e CMake. O CMake usa a versão mais recente instalada:
 
-```
+```bash
 cmake -S . -B build -A x64
 cmake --build build --config Release
 ctest --test-dir build -C Release
@@ -32,13 +36,13 @@ Sai `build\Release\gantt.exe`. O build falha se o executável passar de 500 KB.
 
 Só o núcleo e os testes, em qualquer sistema (Linux, macOS):
 
-```
+```bash
 cmake -S . -B build && cmake --build build && ctest --test-dir build
 ```
 
 Conferência com MinGW-w64 no Linux (o binário de entrega é o do MSVC):
 
-```
+```bash
 cmake -S . -B build-mingw -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DGANTT_TESTS=OFF
 cmake --build build-mingw
 ```
