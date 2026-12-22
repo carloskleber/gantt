@@ -37,7 +37,7 @@ td{height:22px;line-height:21px}
 .m{text-align:center}
 .r{text-align:right}
 .g{color:#6e6e6e}
-.n{background:#f0f1f3}
+.n{background:#f0f1f3;padding:0}
 .y{color:#e67800}
 tr.b td{font-weight:bold}
 tr.b .x{font-weight:normal}
