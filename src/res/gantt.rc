@@ -17,6 +17,7 @@ BEGIN
         MENUITEM "Salvar &como...",                ID_FILE_SAVEAS
         MENUITEM SEPARATOR
         MENUITEM "I&mportar XML do MS Project...", ID_FILE_IMPORT
+        MENUITEM "Exportar para &HTML...",         ID_FILE_HTML
         MENUITEM SEPARATOR
         MENUITEM "Configurar &página...",          ID_FILE_PAGESETUP
         MENUITEM "&Visualizar impressão...",       ID_FILE_PREVIEW

@@ -46,6 +46,21 @@ jobs:
           pip install --quiet pdfplumber
           python tests/check_pdf.py pdf/subestacao.gantt.pdf pdf/ms-project.xml.pdf
           exit $LASTEXITCODE
+      - name: Exportar os exemplos para HTML
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          New-Item -ItemType Directory -Force html | Out-Null
+          foreach ($f in 'subestacao.gantt', 'ms-project.xml') {
+            $p = Start-Process build\Release\gantt.exe -ArgumentList "examples\$f", '/html', "html\$f.html" -PassThru -Wait
+            if ($p.ExitCode -ne 0) { Write-Error "${f}: gantt.exe /html devolveu $($p.ExitCode)"; exit 1 }
+            $s = Get-Content "html\$f.html" -Raw -Encoding utf8
+            if (-not $s.Contains('Ampliação da Subestação') -or -not $s.EndsWith("</html>`n")) { Write-Error "${f}: HTML incompleto"; exit 1 }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: html-exemplos
+          path: html/*.html
       - uses: actions/upload-artifact@v4
         with:
           name: pdf-exemplos
