@@ -295,6 +295,8 @@ static void updateMenus(HMENU m) {
     bool hasTask = g.curRow < g.rows();
     en(ID_EDIT_UNDO, g.hist.canUndo());
     en(ID_EDIT_REDO, g.hist.canRedo());
+    en(ID_EDIT_COPY, g.selFirst() < g.rows());
+    en(ID_EDIT_PASTE, gridCanPaste());
     en(ID_TASK_DELETE, hasTask);
     en(ID_TASK_INDENT, hasTask && canIndent(g.proj, g.selFirst()));
     en(ID_TASK_OUTDENT, hasTask && g.selLast() < g.rows() && canOutdent(g.proj, g.selFirst(), g.selLast()));
@@ -387,6 +389,8 @@ static void onCommand(HWND hwnd, int id) {
         if (g.hist.redo(g.proj)) { g.lastError.clear(); g.changed(); }
         break;
     case ID_EDIT_CELL: SetFocus(g.grid); gridBeginEdit(nullptr); break;
+    case ID_EDIT_COPY: gridCopy(); break;
+    case ID_EDIT_PASTE: gridPaste(); break;
     case ID_TASK_INSERT: {
         int at = std::min(g.curRow, g.rows());
         if (tryEdit([&](Project& p) { insertTask(p, at, L""); return true; })) { selectRow(at); SetFocus(g.grid); }

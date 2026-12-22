@@ -2,8 +2,10 @@
 #include "app.hpp"
 #include "views.hpp"
 #include "renderer.hpp"
+#include "../core/clip.hpp"
 #include "../core/edit.hpp"
 #include "../core/text.hpp"
+#include "../res/resource.h"
 #include <commctrl.h>
 #include <algorithm>
 
@@ -71,6 +73,47 @@ void moveTo(int row, int col, bool extend) {
 
 void commitEdit(int dRow, int dCol);
 
+// O Excel pode segurar a área de transferência por um instante.
+bool openClip() {
+    for (int i = 0; i < 10; ++i) {
+        if (OpenClipboard(g.main)) return true;
+        Sleep(20);
+    }
+    return false;
+}
+
+bool readClip(std::wstring& text) {
+    text.clear();
+    if (!openClip()) return false;
+    HANDLE h = GetClipboardData(CF_UNICODETEXT);
+    const wchar_t* s = h ? static_cast<const wchar_t*>(GlobalLock(h)) : nullptr;
+    if (s) {
+        size_t max = GlobalSize(h) / sizeof(wchar_t), n = 0;
+        while (n < max && s[n]) ++n;
+        text.assign(s, n);
+        GlobalUnlock(h);
+    }
+    CloseClipboard();
+    return s != nullptr;
+}
+
+bool writeClip(const std::wstring& text) {
+    size_t bytes = (text.size() + 1) * sizeof(wchar_t);
+    HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    void* dst = h ? GlobalLock(h) : nullptr;
+    if (!dst) { if (h) GlobalFree(h); return false; }
+    CopyMemory(dst, text.c_str(), bytes);
+    GlobalUnlock(h);
+    bool ok = false;
+    if (openClip()) {
+        EmptyClipboard();
+        ok = SetClipboardData(CF_UNICODETEXT, h) != nullptr;   // daqui em diante a memória é do sistema
+        CloseClipboard();
+    }
+    if (!ok) GlobalFree(h);
+    return ok;
+}
+
 LRESULT CALLBACK editProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
     switch (msg) {
     case WM_GETDLGCODE: return DLGC_WANTALLKEYS;
@@ -86,6 +129,19 @@ LRESULT CALLBACK editProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, D
     case WM_CHAR:
         if (wp == VK_RETURN || wp == VK_ESCAPE || wp == VK_TAB) return 0;
         break;
+    case WM_PASTE: {
+        // Tabela colada com a célula aberta: vai para a grade, em vez de só a primeira linha entrar no texto.
+        std::wstring t;
+        if (readClip(t)) {
+            auto rows = parseClip(t);
+            if (rows.size() > 1 || (rows.size() == 1 && rows[0].size() > 1)) {
+                gridCancelEdit();
+                PostMessageW(g.main, WM_COMMAND, ID_EDIT_PASTE, 0);
+                return 0;
+            }
+        }
+        break;
+    }
     case WM_KILLFOCUS:
         // Não destrói a janela dentro do próprio WM_KILLFOCUS: confirma logo depois.
         if (s_edit == hwnd) PostMessageW(g.grid, WM_APP_COMMIT, 0, 0);
@@ -352,6 +408,35 @@ void gridBeginEdit(const wchar_t* initial) {
         SendMessageW(s_edit, EM_SETSEL, 0, -1);
     }
     SetFocus(s_edit);
+}
+
+bool gridCanPaste() { return IsClipboardFormatAvailable(CF_UNICODETEXT) != 0; }
+
+void gridCopy() {
+    if (g.selFirst() >= g.rows() || g.cols.empty()) return;   // só a linha em branco
+    Col c = g.cols[g.curCol];
+    std::wstring text = g.curRow == g.anchorRow && c != Col::Row ? cellText(g.proj, g.curRow, c)
+                                                                 : copyRows(g.proj, g.selFirst(), g.selLast(), g.cols);
+    if (!writeClip(text)) showError(L"N\u00E3o foi poss\u00EDvel copiar: a \u00E1rea de transfer\u00EAncia est\u00E1 em uso");
+}
+
+void gridPaste() {
+    gridCommitEdit();
+    std::wstring text, err;
+    if (!readClip(text)) { showError(L"N\u00E3o h\u00E1 texto para colar"); return; }
+    PasteReport rep;
+    // Com várias linhas selecionadas, a colagem começa na primeira.
+    if (!tryEdit([&](Project& p) { return pasteClip(p, g.selFirst(), g.cols, g.curCol, text, rep, err); })) { showError(err); return; }
+    if (rep.updated == 0 && rep.added == g.rows()) {          // primeiras tarefas: mostra o começo delas
+        g.chartScrollDay = g.proj.start - 2;
+        syncScroll();
+    }
+    moveTo(rep.last, g.curCol, false);
+    g.anchorRow = rep.first;
+    SetFocus(g.grid);
+    g.lastError = rep.summary();
+    updateStatus();
+    if (rep.needsAttention()) MessageBoxW(g.main, rep.text().c_str(), L"Colar", MB_ICONINFORMATION);
 }
 
 int visibleRows() {

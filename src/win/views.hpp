@@ -19,6 +19,9 @@ void gridBeginEdit(const wchar_t* initial);   // F2 (nullptr) ou caractere digit
 void gridCancelEdit();
 void gridCommitEdit();               // confirma a célula em edição, se houver
 bool gridIsEditing();
+void gridCopy();                        // linhas selecionadas, ou só a célula atual se for uma linha
+void gridPaste();                       // tabela da área de transferência, a partir da célula atual
+bool gridCanPaste();
 void chartScrollToRow(int row);         // traz a barra da tarefa para a vista
 
 // Aplica uma alteração numa cópia; se fn retornar true, grava histórico e troca o projeto.

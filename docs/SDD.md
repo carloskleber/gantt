@@ -26,7 +26,7 @@ Fora do MVP (ver §10):
 - Importar XML do MS Project (MSPDI) e designar responsáveis: entraram na versão 0.2. Exportar: versão 0.3.
 - Custos, nivelamento de recursos, calendário de dias úteis, feriados.
 - Arquivos `.mpp` binários (ver §9.5).
-- Excel/CSV, interface em inglês.
+- Arquivos Excel/CSV (copiar e colar entrou na 0.3, RF-25), interface em inglês.
 
 ### 1.3 Definições
 | Termo | Significado |
@@ -74,6 +74,7 @@ Fora do MVP (ver §10):
 | RF-22 | Dependências de e para tarefas-resumo. | 0.2 |
 | RF-23 | Gerar o PDF pela linha de comando: `gantt.exe arquivo /pdf saida.pdf`. | 0.2 |
 | RF-24 | Exportar para um único arquivo HTML autocontido, com rolagem e zoom como no programa (menu Arquivo e `gantt.exe arquivo /html saida.html`). | 0.3 |
+| RF-25 | Copiar e colar tabelas do Excel na grade: uma coluna de nomes ou várias colunas, por posição ou pelo cabeçalho; copiar linhas para o Excel (§7.4). | 0.3 |
 
 ### 2.3 Requisitos não funcionais
 
@@ -119,7 +120,8 @@ gantt/
 │  │  ├─ resources.hpp/.cpp recursos e atribuições ("Ana;Pedro[50%]")
 │  │  ├─ xml.hpp/.cpp      leitor de XML
 │  │  ├─ mspdi.hpp/.cpp    importação do MSPDI
-│  │  └─ html.hpp/.cpp     exportação HTML
+│  │  ├─ html.hpp/.cpp     exportação HTML
+│  │  └─ clip.hpp/.cpp     copiar e colar tabelas (texto com tabulações)
 │  ├─ win/             camada Win32
 │  │  ├─ main.cpp          WinMain, laço de mensagens
 │  │  ├─ main_window.*     menu, barra de ferramentas, divisor
@@ -262,7 +264,7 @@ Regras:
 - Diálogo de propriedades da tarefa (duplo clique no Nº): nome, duração, restrição, predecessoras numa lista, notas.
 
 ### 7.2 Atalhos
-`Ins` inserir, `Del` excluir, `Alt+Shift+→/←` nível, `Alt+Shift+↑/↓` mover, `F2` editar, `Ctrl+Z/Y`, `Ctrl+S`, `Ctrl+P` imprimir, `Ctrl+roda` zoom da escala de tempo.
+`Ins` inserir, `Del` excluir, `Alt+Shift+→/←` nível, `Alt+Shift+↑/↓` mover, `F2` editar, `Ctrl+C/V` copiar e colar, `Ctrl+Z/Y`, `Ctrl+S`, `Ctrl+P` imprimir, `Ctrl+roda` zoom da escala de tempo.
 
 ### 7.3 Aparência do gráfico
 | Elemento | Desenho |
@@ -274,6 +276,18 @@ Regras:
 | Linha de base | barra cinza fina abaixo da atual |
 | Dependências | setas em ângulo reto entre as barras |
 | Data de status | linha vertical tracejada |
+
+### 7.4 Copiar e colar
+Usa só o formato texto (`CF_UNICODETEXT`): linhas separadas por quebra, células por tabulação, como o Excel, o LibreOffice e o MS Project fornecem. `core/clip` faz tudo, sem Win32.
+
+- Cabeçalho: vale quando a primeira linha tem duas ou mais colunas reconhecidas, ou quando a primeira célula é o título da coluna de destino. Sem cabeçalho, as colunas seguem a ordem da grade a partir da célula atual.
+- Colar sobrescreve a partir da linha atual (a primeira, se houver várias selecionadas) e cria tarefas depois da última. Linha em branco não altera a tarefa nem cria outra. Colunas calculadas e valores de resumo são ignorados.
+- Datas: texto dd/mm/aaaa, com mês por extenso, ISO ou número de série do Excel. Início e término juntos definem a duração em dias corridos, mesmo que a duração da planilha seja outra (dias úteis).
+- "Não iniciar antes de" só é gravado quando as predecessoras ou o início do projeto não levam à data colada, para a tarefa continuar acompanhando as predecessoras.
+- Num projeto vazio, datas anteriores ao início do projeto antecipam esse início.
+- Predecessoras: com a coluna Nº na planilha, os números são convertidos para as linhas da grade.
+- Célula inválida é pulada e relatada; a colagem inteira é um único passo do desfazer.
+- Com uma célula aberta para edição, colar uma tabela fecha a edição e cola na grade.
 
 ## 8. Impressão e PDF
 
@@ -365,7 +379,7 @@ Referências: [MPXJ](https://www.github.com/joniles/mpxj), [código do MPXJ 16.1
 |---|---|
 | 0.1 MVP | RF-01 a RF-15. Núcleo + testes, grade, gráfico, impressão e prévia. |
 | 0.2 | Importar MSPDI (RF-16), responsáveis (RF-21), dependências com resumos (RF-22), correção do PDF. |
-| 0.3 | Exportar HTML (RF-24), exportar MSPDI (RF-17), recarregar ao mudar no disco (RF-18), logotipo no cabeçalho, colunas personalizadas, exportar PNG/SVG. |
+| 0.3 | Exportar HTML (RF-24), copiar e colar do Excel (RF-25), exportar MSPDI (RF-17), recarregar ao mudar no disco (RF-18), logotipo no cabeçalho, colunas personalizadas, exportar PNG/SVG. |
 | Futuro | Calendário de dias úteis e feriados, custos, arrastar barras. |
 
 Ordem de implementação do MVP: `date` → `model` + `predtext` → `schedule` (com testes) → `gantt_file` → janela principal + `renderer` (só leitura) → grade editável + `history` → impressão e prévia.
@@ -407,6 +421,7 @@ Distribuição: baixar e executar o `.exe`. Configurações do usuário (arquivo
 - Núcleo: casos de CPM com os quatro tipos e lag positivo/negativo, ciclo, marcos, resumos, folga; ida e volta do `.gantt` (ler → gravar → comparar); parser de predecessoras com entradas inválidas; datas em anos bissextos.
 - Interface: roteiro manual curto por versão (criar projeto de 20 tarefas, imprimir em PDF, abrir em outro PC limpo).
 - MSPDI: datas mantidas, tipos de vínculo, calendário com feriado, violações, arquivo truncado.
+- Copiar e colar: aspas e quebras do Excel, cabeçalho, datas, células inválidas, ciclos, ida e volta.
 - HTML: textos escapados, nenhuma referência externa, opções desligadas fora do arquivo; o CI exporta os exemplos com o `gantt.exe`.
 - PDF: o CI imprime os exemplos no Windows e confere as cores (`tests/check_pdf.py`).
 
@@ -414,7 +429,7 @@ Distribuição: baixar e executar o `.exe`. Configurações do usuário (arquivo
 
 | Risco | Mitigação |
 |---|---|
-| Grade editável própria é a parte mais trabalhosa da interface. | Começar com edição de texto simples por célula; recursos de planilha (copiar/colar faixas) depois. |
+| Grade editável própria é a parte mais trabalhosa da interface. | Começar com edição de texto simples por célula; copiar e colar tabelas na 0.3. |
 | Impressão em várias páginas com escalas diferentes. | Renderer único e independente de dispositivo desde o início; prévia na tela como teste. |
 | Diferença dias corridos × dias úteis no MSPDI. | Exportar em duração decorrida; avisos explícitos na importação; validar com arquivo de MS Project real. |
 | Antivírus/SmartScreen desconfiar de exe pequeno sem assinatura. | Sem UPX; publicar no GitHub Releases com hash; assinatura opcional. |

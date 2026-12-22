@@ -150,18 +150,16 @@ std::wstring cellText(const Project& p, int row, Col c) {
 
 bool parseDuration(const std::wstring& text, int& d) {
     std::wstring s = lower(trim(text));
-    for (const wchar_t* suf : { L"dias", L"dia", L"ed", L"d" }) {
+    for (const wchar_t* suf : { L"dias", L"dia", L"days", L"day", L"ed", L"d" }) {
         std::wstring sf(suf);
         if (s.size() > sf.size() && s.compare(s.size() - sf.size(), sf.size(), sf) == 0) { s = trim(s.substr(0, s.size() - sf.size())); break; }
     }
     return parseInt(s, d) && d >= 0 && d <= 100000;
 }
 
-bool setPredsFromText(Project& p, int row, const std::wstring& text, std::wstring& err) {
-    std::vector<PredRef> refs;
-    if (!parsePreds(text, refs, err)) return false;
+bool linksFromRefs(const Project& p, int row, const std::vector<PredRef>& refs, std::vector<Link>& links, std::wstring& err) {
     int n = static_cast<int>(p.tasks.size());
-    std::vector<Link> links;
+    links.clear();
     for (const auto& r : refs) {
         if (r.ref < 1 || r.ref > n) { err = L"n\u00E3o existe a tarefa " + toWString(r.ref); return false; }
         if (r.ref - 1 == row) { err = L"a tarefa n\u00E3o pode depender de si mesma"; return false; }
@@ -173,6 +171,13 @@ bool setPredsFromText(Project& p, int row, const std::wstring& text, std::wstrin
         }
         links.push_back(Link{ p.tasks[r.ref - 1].uid, r.type, r.lag });
     }
+    return true;
+}
+
+bool setPredsFromText(Project& p, int row, const std::wstring& text, std::wstring& err) {
+    std::vector<PredRef> refs;
+    std::vector<Link> links;
+    if (!parsePreds(text, refs, err) || !linksFromRefs(p, row, refs, links, err)) return false;
     if (wouldCreateCycle(p, row, links)) { err = L"esse v\u00EDnculo cria um ciclo de depend\u00EAncias"; return false; }
     p.tasks[row].preds = std::move(links);
     return true;

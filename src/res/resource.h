@@ -25,6 +25,8 @@
 #define ID_EDIT_UNDO      1101
 #define ID_EDIT_REDO      1102
 #define ID_EDIT_CELL      1103
+#define ID_EDIT_COPY      1104
+#define ID_EDIT_PASTE     1105
 // Tarefa
 #define ID_TASK_INSERT    1201
 #define ID_TASK_DELETE    1202
