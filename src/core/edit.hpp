@@ -2,6 +2,7 @@
 // Linhas (row) são índices 0-based em Project::tasks; a grade exibe row + 1.
 #pragma once
 #include "model.hpp"
+#include "predtext.hpp"
 #include <string>
 
 namespace gantt {
@@ -26,6 +27,9 @@ bool setCell(Project& p, int row, Col c, const std::wstring& text, std::wstring&
 // Predecessoras com números de linha, como mostradas na grade.
 std::wstring predsText(const Project& p, int row);
 bool setPredsFromText(Project& p, int row, const std::wstring& text, std::wstring& err);
+
+// Converte números de linha em vínculos, validando-os (menos ciclos). false + err se inválido.
+bool linksFromRefs(const Project& p, int row, const std::vector<PredRef>& refs, std::vector<Link>& links, std::wstring& err);
 
 bool parseDuration(const std::wstring& text, int& days);
 

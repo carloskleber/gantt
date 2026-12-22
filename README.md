@@ -13,6 +13,12 @@ Programa para Windows que monta cronogramas, calcula as datas pelo método do ca
   - **Duração** em dias corridos (`5` ou `5d`); `0` é marco.
   - **Início**: digitar uma data cria a restrição "não iniciar antes de"; apagar remove.
   - **Predecessoras** pelo número da linha, como no MS Project: `3`, `3TI`, `5II+2d`, `7TT-1d`, `8IT`, separadas por `;`.
+- **Copiar e colar do Excel** (`Ctrl+C` / `Ctrl+V`): selecione a célula de destino e cole. Uma coluna de nomes cria uma tarefa por linha; várias colunas preenchem as da grade a partir da selecionada.
+  - Com uma linha de cabeçalho (`Atividade`, `Duração`, `Início`, `Término`, `Predecessoras`, `Responsável`, `% concluído`...), cada coluna vai para a sua, em qualquer ordem.
+  - Colar sobre tarefas existentes substitui as células; o que passar da última linha vira tarefa nova. `Ctrl+Z` desfaz tudo de uma vez.
+  - Se vierem início e término, a duração é a das datas, em dias corridos. Predecessoras usam a coluna `Nº` da planilha, se houver; senão, o número da linha na grade.
+  - Células que não puderem ser lidas são puladas e listadas num aviso.
+  - `Ctrl+C` copia as linhas selecionadas com cabeçalho; com uma linha só, copia a célula (ou a linha inteira, se o cursor estiver no `Nº`).
 - Atalhos: `Ins` inserir, `Del` excluir, `Alt+Shift+→/←` rebaixar/elevar nível, `Alt+Shift+↑/↓` mover, `F2` editar célula, `Shift+F2` informações da tarefa, `Ctrl+Z/Y`, `Ctrl+S`, `Ctrl+P`, `Ctrl+roda` zoom da escala de tempo.
 - **Nomes dos recursos**: responsáveis pela tarefa, como no MS Project: `Ana;Pedro[50%]`. Nome novo cria o recurso; **Projeto > Recursos** renomeia e exclui.
 - **Arquivo > Importar XML do MS Project** (ou abra/arraste o `.xml`). No MS Project: *Salvar como > Formato XML*. As datas são mantidas; durações e defasagens passam a dias corridos. Exemplo: [examples/ms-project.xml](examples/ms-project.xml).
@@ -52,7 +58,7 @@ cmake --build build-mingw
 
 ## Estrutura
 
-- `src/core/` C++20 portátil, sem `<windows.h>`: datas, modelo, CPM, arquivo `.gantt`, importação do MS Project, exportação HTML, recursos, edição, desfazer.
+- `src/core/` C++20 portátil, sem `<windows.h>`: datas, modelo, CPM, arquivo `.gantt`, importação do MS Project, exportação HTML, recursos, edição, copiar e colar, desfazer.
 - `src/win/` Win32 + GDI: janela principal, grade, gráfico, impressão e visualização prévia, diálogos.
 - `src/res/` menu, atalhos, diálogos, ícone e manifesto.
 - `tests/` testes do núcleo.

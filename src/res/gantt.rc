@@ -32,6 +32,9 @@ BEGIN
         MENUITEM "&Desfazer\tCtrl+Z",              ID_EDIT_UNDO
         MENUITEM "&Refazer\tCtrl+Y",               ID_EDIT_REDO
         MENUITEM SEPARATOR
+        MENUITEM "&Copiar\tCtrl+C",                ID_EDIT_COPY
+        MENUITEM "C&olar\tCtrl+V",                 ID_EDIT_PASTE
+        MENUITEM SEPARATOR
         MENUITEM "&Editar célula\tF2",             ID_EDIT_CELL
     END
     POPUP "&Tarefa"
@@ -94,6 +97,8 @@ BEGIN
     "P",        ID_FILE_PRINT,    VIRTKEY, CONTROL
     "Z",        ID_EDIT_UNDO,     VIRTKEY, CONTROL
     "Y",        ID_EDIT_REDO,     VIRTKEY, CONTROL
+    "C",        ID_EDIT_COPY,     VIRTKEY, CONTROL
+    "V",        ID_EDIT_PASTE,    VIRTKEY, CONTROL
     VK_F2,      ID_EDIT_CELL,     VIRTKEY
     VK_F2,      ID_TASK_INFO,     VIRTKEY, SHIFT
     VK_F5,      ID_TASK_GOTO,     VIRTKEY, CONTROL, SHIFT
