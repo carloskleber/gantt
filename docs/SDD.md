@@ -363,6 +363,18 @@ Referências: [MPXJ](https://www.github.com/joniles/mpxj), [código do MPXJ 16.1
 
 Ordem de implementação do MVP: `date` → `model` + `predtext` → `schedule` (com testes) → `gantt_file` → janela principal + `renderer` (só leitura) → grade editável + `history` → impressão e prévia.
 
+### 10.1 Divulgação e documentação
+Prioridades definidas em 2026-12-22, em paralelo às versões acima. P0 vem primeiro.
+
+| Prioridade | Item | Estado | Observação |
+|---|---|---|---|
+| P0 | GIF curto demonstrando a criação de um cronograma e o CPM | A fazer | |
+| P0 | README em inglês, além do português | A fazer | |
+| P1 | Screenshots reais da interface e da impressão | A fazer | |
+| P1 | Mais exemplos prontos de cronogramas: engenharia, obras, TI, marketing e carnaval | A fazer | Hoje há `subestacao.gantt` e `ms-project.xml` em `examples/`. |
+| P2 | Distribuição via winget | A fazer | O manifesto aponta para o `gantt.exe` de um release, com o SHA-256 (§11). |
+| P2 | Documentação de compatibilidade e limitações | A fazer | Ponto de partida: §9 (MS Project) e RNF (§2.3). |
+
 ## 11. Build, tamanho e distribuição
 
 Opções de compilação e ligação (MSVC, Release):
