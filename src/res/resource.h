@@ -20,6 +20,7 @@
 #define ID_FILE_EXIT      1008
 #define ID_FILE_IMPORT    1009
 #define ID_FILE_RECENT    1010   // até 1019
+#define ID_FILE_HTML      1020
 // Editar
 #define ID_EDIT_UNDO      1101
 #define ID_EDIT_REDO      1102

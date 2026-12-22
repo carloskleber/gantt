@@ -3,6 +3,7 @@
 #include "views.hpp"
 #include "../core/edit.hpp"
 #include "../core/gantt_file.hpp"
+#include "../core/html.hpp"
 #include "../core/mspdi.hpp"
 #include "../core/text.hpp"
 #include "../res/resource.h"
@@ -187,7 +188,9 @@ static bool saveTo(const std::wstring& path) {
     return true;
 }
 
-static bool fileDialog(bool save, std::wstring& path, bool xml = false) {
+enum class FileKind { Gantt, Xml, Html };
+
+static bool fileDialog(bool save, std::wstring& path, FileKind kind = FileKind::Gantt) {
     wchar_t buf[MAX_PATH * 2] = L"";
     if (save) {
         std::wstring def = g.path.empty() ? g.proj.name : path;
@@ -198,10 +201,11 @@ static bool fileDialog(bool save, std::wstring& path, bool xml = false) {
     of.lStructSize = sizeof(of);
     of.hwndOwner = g.main;
     of.lpstrFilter = L"Cronogramas GanttASAP (*.gantt)\0*.gantt\0XML do MS Project (*.xml)\0*.xml\0Todos os arquivos (*.*)\0*.*\0";
-    if (xml) of.lpstrFilter = L"XML do MS Project (*.xml)\0*.xml\0Todos os arquivos (*.*)\0*.*\0";
+    if (kind == FileKind::Xml) of.lpstrFilter = L"XML do MS Project (*.xml)\0*.xml\0Todos os arquivos (*.*)\0*.*\0";
+    if (kind == FileKind::Html) of.lpstrFilter = L"P\u00E1gina HTML (*.html)\0*.html\0";
     of.lpstrFile = buf;
     of.nMaxFile = MAX_PATH * 2;
-    of.lpstrDefExt = L"gantt";
+    of.lpstrDefExt = kind == FileKind::Html ? L"html" : L"gantt";
     of.Flags = OFN_EXPLORER | OFN_PATHMUSTEXIST | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
     BOOL ok = save ? GetSaveFileNameW(&of) : GetOpenFileNameW(&of);
     if (!ok) return false;
@@ -213,6 +217,36 @@ static bool save(bool as) {
     std::wstring p = g.path;
     if (as || p.empty()) { if (!fileDialog(true, p)) return false; }
     return saveTo(p);
+}
+
+// Exporta o que está na tela: colunas, opções de exibição e zoom.
+static bool exportHtml(const std::wstring& path) {
+    HtmlOptions o;
+    o.cols = g.cols;
+    for (Col c : g.cols) o.colWidths.push_back(g.colWidth[static_cast<int>(c)]);
+    o.gridWidth = g.splitter;
+    o.zoomLevels.assign(kZoomLevels, kZoomLevels + kZoomCount);
+    o.zoom = g.zoom;
+    o.critical = g.showCritical;
+    o.baseline = g.showBaseline;
+    o.links = g.showLinks;
+    o.resources = g.showResources;
+    return writeAll(path, writeHtml(g.proj, o));
+}
+
+static void exportHtmlDialog(HWND owner) {
+    gridCommitEdit();
+    std::wstring p = g.path;
+    size_t dot = p.find_last_of(L'.');
+    if (dot != std::wstring::npos && p.find_first_of(L"\\/", dot) == std::wstring::npos) p.resize(dot);
+    if (!p.empty()) p = p.substr(p.find_last_of(L"\\/") + 1) + L".html";
+    if (!fileDialog(true, p, FileKind::Html)) return;
+    if (!exportHtml(p)) {
+        message(L"N\u00E3o foi poss\u00EDvel salvar em:\n" + p, MB_ICONERROR);
+        return;
+    }
+    if (MessageBoxW(owner, (L"Cronograma exportado para:\n" + p + L"\n\nAbrir no navegador?").c_str(), L"Exportar para HTML", MB_YESNO | MB_ICONQUESTION) == IDYES)
+        ShellExecuteW(owner, L"open", p.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 // true = pode continuar (salvou ou descartou)
@@ -334,9 +368,10 @@ static void onCommand(HWND hwnd, int id) {
     case ID_FILE_IMPORT: {
         if (!confirmDiscard()) break;
         std::wstring p;
-        if (fileDialog(false, p, true)) openFile(p);
+        if (fileDialog(false, p, FileKind::Xml)) openFile(p);
         break;
     }
+    case ID_FILE_HTML: exportHtmlDialog(hwnd); break;
     case ID_FILE_SAVE: save(false); break;
     case ID_FILE_SAVEAS: save(true); break;
     case ID_FILE_PAGESETUP: pageSetupDialog(hwnd); break;
@@ -569,8 +604,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     bool opened = false;
     // "gantt.exe arquivo /pdf saida.pdf": gera o PDF e sai, sem janela nem diálogos.
     bool pdf = argv && argc > 3 && lstrcmpiW(argv[2], L"/pdf") == 0;
-    g.quiet = pdf;
+    // "gantt.exe arquivo /html saida.html": exporta e sai, também sem janela.
+    bool html = argv && argc > 3 && lstrcmpiW(argv[2], L"/html") == 0;
+    g.quiet = pdf || html;
     if (argv && argc > 1) opened = openFile(argv[1]);
+    if (html) return opened && exportHtml(argv[3]) ? 0 : 2;
     if (pdf) {
         wchar_t full[MAX_PATH * 2];   // o spooler não usa a pasta atual do programa
         DWORD n = GetFullPathNameW(argv[3], MAX_PATH * 2, full, nullptr);

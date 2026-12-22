@@ -73,6 +73,7 @@ Fora do MVP (ver §10):
 | RF-21 | Designar responsáveis por tarefa como no MS Project: coluna "Nomes dos recursos" (`Ana;Pedro[50%]`), recurso novo criado ao digitar, lista de recursos do projeto, nomes ao lado das barras. | 0.2 |
 | RF-22 | Dependências de e para tarefas-resumo. | 0.2 |
 | RF-23 | Gerar o PDF pela linha de comando: `gantt.exe arquivo /pdf saida.pdf`. | 0.2 |
+| RF-24 | Exportar para um único arquivo HTML autocontido, com rolagem e zoom como no programa (menu Arquivo e `gantt.exe arquivo /html saida.html`). | 0.3 |
 
 ### 2.3 Requisitos não funcionais
 
@@ -117,7 +118,8 @@ gantt/
 │  │  ├─ history.hpp/.cpp  desfazer/refazer
 │  │  ├─ resources.hpp/.cpp recursos e atribuições ("Ana;Pedro[50%]")
 │  │  ├─ xml.hpp/.cpp      leitor de XML
-│  │  └─ mspdi.hpp/.cpp    importação do MSPDI
+│  │  ├─ mspdi.hpp/.cpp    importação do MSPDI
+│  │  └─ html.hpp/.cpp     exportação HTML
 │  ├─ win/             camada Win32
 │  │  ├─ main.cpp          WinMain, laço de mensagens
 │  │  ├─ main_window.*     menu, barra de ferramentas, divisor
@@ -292,6 +294,11 @@ Cuidado: não usar `DC_BRUSH`/`DC_PEN` com `SetDCBrushColor`/`SetDCPenColor` no 
 ### 8.4 Visualização prévia
 Janela com páginas desenhadas pelo `renderer` em escala, navegação entre páginas e botão "Imprimir".
 
+### 8.5 HTML
+`core/html` grava a grade como tabela HTML e as tarefas e vínculos como dados; um script embutido desenha o gráfico em SVG e o refaz a cada mudança de zoom, com os mesmos níveis e proporções do `renderer`. Se o desenho mudar em `renderer.cpp`, mudar também em `html.cpp`.
+
+O arquivo leva o que está na tela (colunas, opções do menu Exibir, zoom, divisor). O que está desligado não é gravado, e as notas das tarefas nunca são, porque o destino costuma ser o cliente.
+
 ## 9. Interoperabilidade com o MS Project
 
 ### 9.1 Avaliação
@@ -358,7 +365,7 @@ Referências: [MPXJ](https://www.github.com/joniles/mpxj), [código do MPXJ 16.1
 |---|---|
 | 0.1 MVP | RF-01 a RF-15. Núcleo + testes, grade, gráfico, impressão e prévia. |
 | 0.2 | Importar MSPDI (RF-16), responsáveis (RF-21), dependências com resumos (RF-22), correção do PDF. |
-| 0.3 | Exportar MSPDI (RF-17), recarregar ao mudar no disco (RF-18), logotipo no cabeçalho, colunas personalizadas, exportar PNG/SVG. |
+| 0.3 | Exportar HTML (RF-24), exportar MSPDI (RF-17), recarregar ao mudar no disco (RF-18), logotipo no cabeçalho, colunas personalizadas, exportar PNG/SVG. |
 | Futuro | Calendário de dias úteis e feriados, custos, arrastar barras. |
 
 Ordem de implementação do MVP: `date` → `model` + `predtext` → `schedule` (com testes) → `gantt_file` → janela principal + `renderer` (só leitura) → grade editável + `history` → impressão e prévia.
@@ -388,6 +395,7 @@ Distribuição: baixar e executar o `.exe`. Configurações do usuário (arquivo
 - Núcleo: casos de CPM com os quatro tipos e lag positivo/negativo, ciclo, marcos, resumos, folga; ida e volta do `.gantt` (ler → gravar → comparar); parser de predecessoras com entradas inválidas; datas em anos bissextos.
 - Interface: roteiro manual curto por versão (criar projeto de 20 tarefas, imprimir em PDF, abrir em outro PC limpo).
 - MSPDI: datas mantidas, tipos de vínculo, calendário com feriado, violações, arquivo truncado.
+- HTML: textos escapados, nenhuma referência externa, opções desligadas fora do arquivo; o CI exporta os exemplos com o `gantt.exe`.
 - PDF: o CI imprime os exemplos no Windows e confere as cores (`tests/check_pdf.py`).
 
 ## 13. Riscos

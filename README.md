@@ -18,6 +18,7 @@ Programa para Windows que monta cronogramas, calcula as datas pelo método do ca
 - **Arquivo > Importar XML do MS Project** (ou abra/arraste o `.xml`). No MS Project: *Salvar como > Formato XML*. As datas são mantidas; durações e defasagens passam a dias corridos. Exemplo: [examples/ms-project.xml](examples/ms-project.xml).
 - **Projeto > Definir linha de base** grava início e término atuais; a barra cinza mostra a linha de base.
 - **Arquivo > Visualizar impressão** mostra as páginas. Para PDF, imprima na impressora "Microsoft Print to PDF", ou use `gantt.exe arquivo.gantt /pdf saida.pdf`.
+- **Arquivo > Exportar para HTML** gera um único `.html`, sem dependências, que abre em qualquer navegador com a grade e o gráfico como estão na tela. `Ctrl+roda`, `+`/`-` ou os botões mudam o zoom. Pela linha de comando: `gantt.exe arquivo.gantt /html saida.html`.
 - Exemplo: [examples/subestacao.gantt](examples/subestacao.gantt).
 
 ## Formato `.gantt`
@@ -51,7 +52,7 @@ cmake --build build-mingw
 
 ## Estrutura
 
-- `src/core/` C++20 portátil, sem `<windows.h>`: datas, modelo, CPM, arquivo `.gantt`, importação do MS Project, recursos, edição, desfazer.
+- `src/core/` C++20 portátil, sem `<windows.h>`: datas, modelo, CPM, arquivo `.gantt`, importação do MS Project, exportação HTML, recursos, edição, desfazer.
 - `src/win/` Win32 + GDI: janela principal, grade, gráfico, impressão e visualização prévia, diálogos.
 - `src/res/` menu, atalhos, diálogos, ícone e manifesto.
 - `tests/` testes do núcleo.

@@ -25,6 +25,7 @@ add_library(gantt_core STATIC
   src/core/resources.cpp
   src/core/xml.cpp
   src/core/mspdi.cpp
+  src/core/html.cpp
 )
 target_include_directories(gantt_core PUBLIC src)
 
@@ -42,7 +43,7 @@ target_compile_options(gantt_core PRIVATE ${GANTT_CXX_FLAGS})
 # ---------------------------------------------------------------- testes
 if(GANTT_TESTS)
   enable_testing()
-  add_executable(gantt_tests tests/test_main.cpp tests/test_core.cpp tests/test_mspdi.cpp)
+  add_executable(gantt_tests tests/test_main.cpp tests/test_core.cpp tests/test_mspdi.cpp tests/test_html.cpp)
   target_link_libraries(gantt_tests PRIVATE gantt_core)
   target_compile_options(gantt_tests PRIVATE ${GANTT_CXX_FLAGS})
   if(MSVC)
