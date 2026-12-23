@@ -390,7 +390,7 @@ Prioridades definidas em 2026-12-22, em paralelo às versões acima. P0 vem prim
 | Prioridade | Item | Estado | Observação |
 |---|---|---|---|
 | P0 | GIF curto demonstrando a criação de um cronograma e o CPM | A fazer | |
-| P0 | README em inglês, além do português | A fazer | |
+| P0 | README em inglês, além do português | Feito | `README.md` em inglês (padrão no GitHub) e `README.pt-BR.md` em português. Manter os dois em dia. |
 | P1 | Screenshots reais da interface e da impressão | A fazer | |
 | P1 | Mais exemplos prontos de cronogramas: engenharia, obras, TI, marketing e carnaval | A fazer | Hoje há `subestacao.gantt` e `ms-project.xml` em `examples/`. |
 | P2 | Distribuição via winget | A fazer | O manifesto aponta para o `gantt.exe` de um release, com o SHA-256 (§11). |
