@@ -36,6 +36,7 @@ A Windows program that builds project schedules, calculates dates with the criti
 - **Nomes dos recursos** (Resource names): the people responsible for the task, as in MS Project: `Ana;Pedro[50%]`. A new name creates the resource; **Projeto > Recursos** (Project > Resources) renames and deletes.
 - **Arquivo > Importar XML do MS Project** (File > Import MS Project XML), or open/drag the `.xml` file. In MS Project, save the file in *XML Format*. Dates are kept; durations and lags are converted to calendar days. Example: [examples/ms-project.xml](examples/ms-project.xml).
 - **Projeto > Definir linha de base** (Project > Set baseline) stores the current start and finish dates; the gray bar shows the baseline.
+- **Tarefa > Cor da barra** (Task > Bar color), or the **Cor** button, changes the bar color of the selected tasks; **Tarefa > Cor automática** (Automatic color) restores the default. A critical task keeps the chosen color and gets a red outline.
 - **Arquivo > Visualizar impressão** (File > Print preview) shows the pages. For a PDF, print to "Microsoft Print to PDF" or run `gantt.exe file.gantt /pdf output.pdf`.
 - **Arquivo > Exportar para HTML** (File > Export to HTML) creates a single self-contained `.html` file that opens in any browser, with the grid and chart as shown on screen. `Ctrl+wheel`, `+`/`-` or the buttons change the zoom. From the command line: `gantt.exe file.gantt /html output.html`.
 - Example: [examples/subestacao.gantt](examples/subestacao.gantt), a substation expansion project (in Portuguese).
