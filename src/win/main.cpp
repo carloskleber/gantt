@@ -6,6 +6,7 @@
 #include "../core/html.hpp"
 #include "../core/mspdi.hpp"
 #include "../core/text.hpp"
+#include "../core/version.hpp"
 #include "../res/resource.h"
 #include <objbase.h>
 #include <commctrl.h>
@@ -304,6 +305,10 @@ static void updateMenus(HMENU m) {
     en(ID_TASK_DOWN, hasTask);
     en(ID_TASK_INFO, hasTask);
     en(ID_TASK_GOTO, hasTask);
+    bool colored = false;
+    for (int i = g.selFirst(); i <= g.selLast() && i < g.rows(); ++i) colored = colored || g.proj.tasks[i].color;
+    en(ID_TASK_COLOR, g.selFirst() < g.rows());
+    en(ID_TASK_AUTOCOLOR, colored);
     en(ID_VIEW_ZOOMIN, g.zoom < kZoomCount - 1);
     en(ID_VIEW_ZOOMOUT, g.zoom > 0);
     ck(ID_VIEW_CRITICAL, g.showCritical);
@@ -346,6 +351,28 @@ static void selectRow(int r) {
     ensureRowVisible(g.curRow);
     InvalidateRect(g.grid, nullptr, FALSE);
     InvalidateRect(g.chart, nullptr, FALSE);
+}
+
+// Escolhe a cor das barras selecionadas. As cores já usadas no projeto aparecem em "Cores personalizadas".
+static void colorDialog(HWND owner, int first, int last) {
+    gridCommitEdit();
+    if (first >= g.rows()) return;
+    COLORREF used[16];
+    std::fill(used, used + 16, RGB(255, 255, 255));
+    int n = 0;
+    auto ref = [](Rgb c) { return RGB(c >> 16 & 255, c >> 8 & 255, c & 255); };
+    for (const auto& t : g.proj.tasks)
+        if (t.color && n < 16 && std::find(used, used + n, ref(*t.color)) == used + n) used[n++] = ref(*t.color);
+    const std::optional<Rgb>& cur = g.proj.tasks[first].color;
+    CHOOSECOLORW cc{};
+    cc.lStructSize = sizeof(cc);
+    cc.hwndOwner = owner;
+    cc.rgbResult = cur ? ref(*cur) : RGB(91, 141, 214);
+    cc.lpCustColors = used;
+    cc.Flags = CC_RGBINIT | CC_ANYCOLOR;
+    if (!ChooseColorW(&cc)) return;
+    Rgb c = static_cast<Rgb>(GetRValue(cc.rgbResult)) << 16 | static_cast<Rgb>(GetGValue(cc.rgbResult)) << 8 | GetBValue(cc.rgbResult);
+    tryEdit([&](Project& p) { return setColor(p, first, last, c); });
 }
 
 static void onCommand(HWND hwnd, int id) {
@@ -416,6 +443,8 @@ static void onCommand(HWND hwnd, int id) {
         break;
     }
     case ID_TASK_INFO: if (g.curRow < g.rows()) taskDialog(hwnd, g.curRow); break;
+    case ID_TASK_COLOR: colorDialog(hwnd, first, last); break;
+    case ID_TASK_AUTOCOLOR: tryEdit([&](Project& p) { return setColor(p, first, last, std::nullopt); }); break;
     case ID_TASK_GOTO: if (g.curRow < g.rows()) chartScrollToRow(g.curRow); break;
     case ID_VIEW_CRITICAL: g.showCritical = !g.showCritical; saveConfig(); InvalidateRect(g.chart, nullptr, FALSE); break;
     case ID_VIEW_BASELINE: g.showBaseline = !g.showBaseline; saveConfig(); InvalidateRect(g.chart, nullptr, FALSE); break;
@@ -433,8 +462,8 @@ static void onCommand(HWND hwnd, int id) {
         break;
     case ID_PROJ_CLEARBL: tryEdit([](Project& p) { clearBaseline(p); return true; }); break;
     case ID_HELP_ABOUT:
-        MessageBoxW(hwnd, L"GanttASAP 0.2\nGantt, As Simple As Possible\n\nCronogramas pelo m\u00E9todo do caminho cr\u00EDtico, em dias corridos.\n"
-                          L"Licen\u00E7a MIT.\nhttps://github.com/carloskleber/gantt", L"Sobre o GanttASAP", MB_ICONINFORMATION);
+        MessageBoxW(hwnd, L"GanttASAP " GANTT_VERSION "\nGantt, As Simple As Possible\n\nCronogramas pelo m\u00E9todo do caminho cr\u00EDtico, em dias corridos.\n"
+                          L"Licen\u00E7a MIT.\n" GANTT_URL, L"Sobre o GanttASAP", MB_ICONINFORMATION);
         break;
     }
 }
@@ -453,7 +482,7 @@ static HWND makeToolbar(HWND parent) {
         { ID_EDIT_UNDO, L"Desfazer" }, { ID_EDIT_REDO, L"Refazer" }, { 0, nullptr },
         { ID_TASK_INSERT, L"Inserir" }, { ID_TASK_DELETE, L"Excluir" },
         { ID_TASK_OUTDENT, L"\u2190 Elevar" }, { ID_TASK_INDENT, L"Rebaixar \u2192" },
-        { ID_TASK_UP, L"\u2191" }, { ID_TASK_DOWN, L"\u2193" }, { 0, nullptr },
+        { ID_TASK_UP, L"\u2191" }, { ID_TASK_DOWN, L"\u2193" }, { ID_TASK_COLOR, L"Cor" }, { 0, nullptr },
         { ID_VIEW_ZOOMOUT, L"Zoom \u2212" }, { ID_VIEW_ZOOMIN, L"Zoom +" }, { 0, nullptr },
         { ID_FILE_PREVIEW, L"Visualizar" }, { ID_FILE_PRINT, L"Imprimir" },
     };
@@ -551,6 +580,7 @@ static LRESULT CALLBACK mainProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 case ID_TASK_DOWN: di->lpszText = const_cast<wchar_t*>(L"Mover para baixo (Alt+Shift+\u2193)"); break;
                 case ID_TASK_INDENT: di->lpszText = const_cast<wchar_t*>(L"Rebaixar n\u00EDvel (Alt+Shift+\u2192)"); break;
                 case ID_TASK_OUTDENT: di->lpszText = const_cast<wchar_t*>(L"Elevar n\u00EDvel (Alt+Shift+\u2190)"); break;
+                case ID_TASK_COLOR: di->lpszText = const_cast<wchar_t*>(L"Cor da barra das tarefas selecionadas"); break;
                 default: break;
             }
         }

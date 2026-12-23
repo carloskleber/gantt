@@ -26,6 +26,8 @@ const COLORREF kWeekend    = RGB(246, 246, 246);
 const COLORREF kStatus     = RGB(0, 150, 80);
 const COLORREF kCycle      = RGB(230, 120, 0);
 
+COLORREF colorRef(Rgb c) { return RGB(c >> 16 & 255, c >> 8 & 255, c & 255); }
+
 const wchar_t* kMonths[12] = { L"janeiro", L"fevereiro", L"mar\u00E7o", L"abril", L"maio", L"junho",
                                L"julho", L"agosto", L"setembro", L"outubro", L"novembro", L"dezembro" };
 const wchar_t* kMonAbbr[12] = { L"jan", L"fev", L"mar", L"abr", L"mai", L"jun", L"jul", L"ago", L"set", L"out", L"nov", L"dez" };
@@ -266,30 +268,43 @@ void Renderer::bar(const Task& t, RECT row, int x0, int x1, int xDone) {
     if (t.summary) {
         int sb = top + (bot - top) * 45 / 100;
         RECT r{ x0, top, x1, sb };
-        fill(r, kSummary);
+        COLORREF c = t.color ? colorRef(*t.color) : kSummary;
+        fill(r, c);
         // pontas triangulares
         int tw = std::max(3, (sb - top) + px(2));
         POINT a[3] = { { x0, sb }, { x0 + tw, sb }, { x0, sb + tw } };
         POINT b[3] = { { x1, sb }, { x1 - tw, sb }, { x1, sb + tw } };
-        poly(a, 3, kSummary);
-        poly(b, 3, kSummary);
+        poly(a, 3, c);
+        poly(b, 3, c);
         return;
     }
     if (t.isMilestone()) {
         int cy = (top + bot) / 2;
         int rad = (bot - top) * 6 / 10 + px(1);
-        COLORREF c = crit ? kCrit : kSummary;
-        POINT d[4] = { { x0, cy - rad }, { x0 + rad, cy }, { x0, cy + rad }, { x0 - rad, cy } };
-        poly(d, 4, c);
+        auto diamond = [&](int q, COLORREF c) {
+            POINT d[4] = { { x0, cy - q }, { x0 + q, cy }, { x0, cy + q }, { x0 - q, cy } };
+            poly(d, 4, c);
+        };
+        diamond(rad, crit ? kCrit : t.color ? colorRef(*t.color) : kSummary);
+        if (crit && t.color) diamond(rad - px(3), colorRef(*t.color));   // crítica com cor própria: contorno vermelho
         RECT tr{ x0 + rad + px(9), row.top, x0 + px(200), row.bottom };
         text(formatBrShort(t.displayStart()).substr(0, 5), tr, DT_LEFT, small_, kText);
         return;
     }
     if (x1 <= x0) x1 = x0 + 1;
     RECT r{ x0, top, x1, bot };
-    fill(r, crit ? kCrit : kBar);
-    if (xDone > x0) fill(RECT{ x0, top + (bot - top) / 4, std::min(xDone, x1), bot - (bot - top) / 4 }, crit ? kCritDone : kBarDone);
-    frame(r, t.inCycle ? kCycle : (crit ? kCritDone : kBarDone));
+    COLORREF main = t.color ? colorRef(*t.color) : crit ? kCrit : kBar;
+    COLORREF dark = t.color ? colorRef(doneShade(*t.color)) : crit ? kCritDone : kBarDone;
+    fill(r, main);
+    if (xDone > x0) fill(RECT{ x0, top + (bot - top) / 4, std::min(xDone, x1), bot - (bot - top) / 4 }, dark);
+    frame(r, t.inCycle ? kCycle : dark);
+    if (crit && t.color && !t.inCycle && x1 - x0 > px(6)) {
+        int b = std::max(2, px(2));
+        fill(RECT{ x0, top, x1, top + b }, kCrit);
+        fill(RECT{ x0, bot - b, x1, bot }, kCrit);
+        fill(RECT{ x0, top, x0 + b, bot }, kCrit);
+        fill(RECT{ x1 - b, top, x1, bot }, kCrit);
+    }
     if (t.inCycle) { InflateRect(&r, 1, 1); frame(r, kCycle); }
 }
 

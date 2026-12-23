@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(gantt VERSION 0.2.0 LANGUAGES CXX)
+project(gantt VERSION 0.2.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,6 +16,7 @@ set(GANTT_MAX_EXE_BYTES 512000 CACHE STRING "Limite de tamanho do gantt.exe em b
 add_library(gantt_core STATIC
   src/core/date.cpp
   src/core/text.cpp
+  src/core/color.cpp
   src/core/model.cpp
   src/core/predtext.cpp
   src/core/schedule.cpp

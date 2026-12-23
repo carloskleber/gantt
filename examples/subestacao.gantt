@@ -7,15 +7,15 @@ inicio    = 2027-01-04
 status    = 2027-02-15
 
 [tarefas]
-# uid | nome                         | dur | pred     | %   | restr      | LB início  | LB término
+# uid | nome                         | dur | pred     | %   | restr      | LB início  | LB término | notas | recursos | cor
 1     | Engenharia                   |     |          |     |            |            |
 2     |   Levantamento de campo      | 5   |          | 100 |            | 2027-01-04 | 2027-01-08
 3     |   Projeto básico             | 10  | 2TI+2d   | 40  |            | 2027-01-11 | 2027-01-20
-8     |   Projeto executivo          | 15  | 3II+5d   | 10  |            | 2027-01-16 | 2027-01-30
+8     |   Projeto executivo          | 15  | 3II+5d   | 10  |            | 2027-01-16 | 2027-01-30 |       |          | #2e9e6b
 4     |   Aprovação do cliente       | 0   | 3        |     |            | 2027-01-20 | 2027-01-20
 5     | Obra                         |     |          |     |            |            |
 6     |   Mobilização                | 7   | 4        |     | 2027-02-01 | 2027-02-01 | 2027-02-07
-7     |   Montagem                   | 20  | 6II+3d   |     |            | 2027-02-04 | 2027-02-23
+7     |   Montagem                   | 20  | 6II+3d   |     |            | 2027-02-04 | 2027-02-23 |       |          | #f0a030
 9     |   Comissionamento            | 6   | 7;8TT+10d|     |            | 2027-02-24 | 2027-03-01
 10    |   Entrega                    | 0   | 9        |     |            | 2027-03-01 | 2027-03-01
 

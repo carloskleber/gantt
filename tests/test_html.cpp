@@ -3,6 +3,7 @@
 #include "../src/core/html.hpp"
 #include "../src/core/resources.hpp"
 #include "../src/core/schedule.hpp"
+#include "../src/core/version.hpp"
 
 using namespace gantt;
 
@@ -52,6 +53,12 @@ TEST_CASE("HTML: textos do projeto são escapados na grade e no script") {
 
 TEST_CASE("HTML: arquivo sem referências externas") {
     std::string s = writeHtml(sample(), options());
+    // A única exceção é o link do rodapé, que só abre se clicado.
+    size_t a = s.find("<footer>"), b = s.find("</footer>");
+    REQUIRE(a != std::string::npos && b != std::string::npos);
+    std::string foot = s.substr(a, b - a);
+    CHECK(has(foot, GANTT_CREDIT "<a") && has(foot, ">https://github.com/carloskleber/gantt</a>"));
+    s.erase(a, b - a);
     for (const char* bad : { "http:", "https:", "src=", "href=", "@import", "url(" }) CHECK(!has(s, bad));
 }
 
@@ -75,6 +82,13 @@ TEST_CASE("HTML: o que está desligado na tela e as notas não vão para o arqui
     CHECK(has(on, "Linha de base") && !has(off, "Linha de base"));
     CHECK(has(off, "const L=[];") && has(off, ",null,null,"));
     CHECK(!has(on, "nota interna"));
+}
+
+TEST_CASE("HTML: cor escolhida vai só na tarefa que a tem") {
+    Project p = sample();
+    p.tasks[1].color = 0x00AA64;
+    std::string s = writeHtml(p, options());
+    CHECK(count(s, "\"#00aa64\",\"#00663c\"],") == 1);
 }
 
 TEST_CASE("HTML: projeto vazio") {

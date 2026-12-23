@@ -239,7 +239,12 @@ bool readGantt(const std::string& utf8In, Project& out, ParseError& err) {
             if (fields.size() > 8) t.notes = trim(fields[8]);
             pt.resources = field(9);
             pt.resCol = col(9);
-            for (size_t i = 10; i < fields.size(); ++i) t.extra.push_back(trim(fields[i]));
+            if (!field(10).empty()) {
+                Rgb c;
+                if (!parseColor(field(10), c)) return fail(col(10), L"cor inv\u00E1lida (use #rrggbb)");
+                t.color = c;
+            }
+            for (size_t i = 11; i < fields.size(); ++i) t.extra.push_back(trim(fields[i]));
             for (const auto& o : pend) if (o.t.uid == uid) return fail(cols[0], L"uid " + toWString(uid) + L" repetido");
             pend.push_back(std::move(pt));
             break;
@@ -306,9 +311,9 @@ std::string writeGantt(const Project& p, bool crlf) {
     }
 
     // Tabela de tarefas com colunas alinhadas.
-    const size_t nf = 10;
+    const size_t nf = 11;
     std::vector<std::vector<std::wstring>> rows;
-    rows.push_back({ L"# uid", L"nome", L"dur", L"pred", L"%", L"restr", L"LB in\u00EDcio", L"LB t\u00E9rmino", L"notas", L"recursos" });
+    rows.push_back({ L"# uid", L"nome", L"dur", L"pred", L"%", L"restr", L"LB in\u00EDcio", L"LB t\u00E9rmino", L"notas", L"recursos", L"cor" });
     size_t maxExtra = 0;
     for (const auto& t : p.tasks) {
         std::vector<std::wstring> r(nf);
@@ -324,6 +329,7 @@ std::string writeGantt(const Project& p, bool crlf) {
         r[7] = t.blFinish ? formatIso(*t.blFinish) : L"";
         r[8] = escapeField(t.notes);
         r[9] = escapeField(resourcesText(p, t));
+        r[10] = t.color ? colorText(*t.color) : L"";
         for (const auto& e : t.extra) r.push_back(escapeField(e));
         maxExtra = std::max(maxExtra, t.extra.size());
         rows.push_back(std::move(r));
@@ -334,7 +340,7 @@ std::string writeGantt(const Project& p, bool crlf) {
     o += L"[tarefas]"; o += eol;
     for (const auto& r : rows) {
         // Último campo não vazio define até onde escrever.
-        size_t last = 7;   // até a linha de base; notas e recursos só se houver
+        size_t last = 7;   // até a linha de base; notas, recursos e cor só se houver
         for (size_t i = r.size(); i-- > 8;) if (!r[i].empty()) { last = i; break; }
         std::wstring line;
         for (size_t i = 0; i <= last; ++i) {
