@@ -75,8 +75,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $hash = (Get-FileHash build\Release\gantt.exe -Algorithm SHA256).Hash
-          gh release create $env:GITHUB_REF_NAME build\Release\gantt.exe --title $env:GITHUB_REF_NAME --notes "SHA-256 do gantt.exe: $hash"
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $tag = $env:GITHUB_REF_NAME
+          $exe = 'build/Release/gantt.exe'
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+          # Notas em docs/releases/<tag>.md; {SHA256} vira o hash do executável.
+          $notes = "SHA-256 do gantt.exe: $hash"
+          if (Test-Path "docs/releases/$tag.md") {
+            $notes = (Get-Content "docs/releases/$tag.md" -Raw -Encoding utf8).Replace('{SHA256}', $hash)
+          }
+          # Release criado antes pela página do GitHub: mantém o texto e acrescenta o exe e as notas.
+          $body = gh release view $tag --json body --jq .body
+          $exists = $LASTEXITCODE -eq 0
+          if ($exists) {
+            gh release upload $tag $exe
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            $notes = (@($body) + '' + $notes) -join "`n"
+          }
+          $notes | Set-Content notes.md -Encoding utf8
+          if ($exists) { gh release edit $tag --notes-file notes.md }
+          else { gh release create $tag $exe --verify-tag --title $tag --notes-file notes.md }
+          exit $LASTEXITCODE
 
   linux-core:
     runs-on: ubuntu-latest
