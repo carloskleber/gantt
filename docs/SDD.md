@@ -412,7 +412,7 @@ Regras de código para manter o tamanho:
 Integração contínua (GitHub Actions):
 - `windows-latest`: compilar Release, rodar testes, conferir as DLLs importadas com `dumpbin /dependents` contra a lista acima e falhar se o `.exe` passar de 500 KB.
 - `ubuntu-latest`: compilar e testar só o núcleo (garante RNF-07).
-- Cada tag `v*` publica o `.exe` como release no GitHub.
+- Cada tag `v*` publica o `.exe` como release no GitHub, com o SHA-256 e as notas de `docs/releases/<tag>.md`, se houver. Se o release já existir, o `.exe` e as notas são acrescentados a ele.
 
 Distribuição: baixar e executar o `.exe`. Configurações do usuário (arquivos recentes, última pasta) em `%APPDATA%\GanttASAP\config.ini` (as da 0.1, em `%APPDATA%\Gantt`, são copiadas uma vez), nunca no registro, para o programa continuar portátil. A falta de assinatura digital faz o SmartScreen avisar no primeiro uso; um certificado de assinatura de código é opcional e pago.
 
