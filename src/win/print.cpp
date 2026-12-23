@@ -4,6 +4,7 @@
 #include "renderer.hpp"
 #include "../core/resources.hpp"
 #include "../core/text.hpp"
+#include "../core/version.hpp"
 #include <objbase.h>   // STDMETHOD, necessário para PRINTDLGEX em <commdlg.h>
 #include <commctrl.h>
 #include <commdlg.h>
@@ -17,7 +18,7 @@ namespace {
 
 constexpr double kMarginMm = 10.0;
 constexpr int kPageHeader96 = 52;
-constexpr int kPageFooter96 = 26;
+constexpr int kPageFooter96 = 40;   // legenda e página; crédito e data
 constexpr int kGap96 = 6;
 
 void paperMm(Paper p, bool landscape, double& w, double& h) {
@@ -184,15 +185,16 @@ void drawPage(HDC dc, const Pagination& pg, int page, double k, int ox, int oy) 
     RestoreDC(dc, saved);
 
     // Rodapé
-    double fy = pg.areaH - kPageFooter96;
+    double fy = pg.areaH - kPageFooter96, mid = fy + kPageFooter96 / 2.0;
     {
         RenderOpts lo; lo.p = &g.proj; lo.k = k; lo.critical = ps.showCritical; lo.baseline = ps.showBaseline; lo.print = true;
         Renderer r(dc, lo);
-        r.legend(X(0), Y(fy + kPageFooter96 / 2.0));
+        r.legend(X(0), Y(fy + kPageFooter96 / 4.0));
     }
+    drawText(dc, fromUtf8(GANTT_CREDIT GANTT_URL), RECT{ X(0), Y(mid), X(pg.areaW * 0.7), Y(pg.areaH) }, DT_LEFT | DT_VCENTER, fontSmall);
     std::wstring pgTxt = L"P\u00E1gina " + toWString(page + 1) + L" de " + toWString(pg.pages());
-    drawText(dc, pgTxt, RECT{ X(pg.areaW * 0.6), Y(fy), X(pg.areaW), Y(pg.areaH) }, DT_RIGHT | DT_VCENTER, fontSmall);
-    drawText(dc, L"Impresso em " + formatBr(today()), RECT{ X(pg.areaW * 0.55), Y(fy), X(pg.areaW * 0.8), Y(pg.areaH) }, DT_CENTER | DT_VCENTER, fontSmall);
+    drawText(dc, pgTxt, RECT{ X(pg.areaW * 0.6), Y(fy), X(pg.areaW), Y(mid) }, DT_RIGHT | DT_VCENTER, fontSmall);
+    drawText(dc, L"Impresso em " + formatBr(today()), RECT{ X(pg.areaW * 0.7), Y(mid), X(pg.areaW), Y(pg.areaH) }, DT_RIGHT | DT_VCENTER, fontSmall);
     DeleteObject(big); DeleteObject(norm); DeleteObject(fontSmall);
 }
 

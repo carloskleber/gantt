@@ -1,5 +1,6 @@
 // Modelo de dados do cronograma (SDD §5.2).
 #pragma once
+#include "color.hpp"
 #include "date.hpp"
 #include <cstdint>
 #include <optional>
@@ -42,6 +43,7 @@ struct Task {
     uint8_t pct = 0;                   // 0..100
     std::optional<Day> blStart, blFinish;   // linha de base (término inclusivo, como exibido)
     std::wstring notes;
+    std::optional<Rgb> color;          // cor da barra; vazio = automática
     std::vector<std::wstring> extra;   // campos extras do arquivo, preservados
 
     // Calculados por schedule(). Término exclusivo: ef = es + duração.

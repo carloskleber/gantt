@@ -36,6 +36,8 @@
 #define ID_TASK_DOWN      1206
 #define ID_TASK_INFO      1207
 #define ID_TASK_GOTO      1208
+#define ID_TASK_COLOR     1209
+#define ID_TASK_AUTOCOLOR 1210
 // Exibir
 #define ID_VIEW_CRITICAL  1301
 #define ID_VIEW_BASELINE  1302

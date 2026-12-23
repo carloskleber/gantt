@@ -25,6 +25,7 @@ Programa para Windows que monta cronogramas, calcula as datas pelo método do ca
 - **Nomes dos recursos**: responsáveis pela tarefa, como no MS Project: `Ana;Pedro[50%]`. Nome novo cria o recurso; **Projeto > Recursos** renomeia e exclui.
 - **Arquivo > Importar XML do MS Project** (ou abra/arraste o `.xml`). No MS Project: *Salvar como > Formato XML*. As datas são mantidas; durações e defasagens passam a dias corridos. Exemplo: [examples/ms-project.xml](examples/ms-project.xml).
 - **Projeto > Definir linha de base** grava início e término atuais; a barra cinza mostra a linha de base.
+- **Tarefa > Cor da barra**, ou o botão **Cor**, muda a cor das tarefas selecionadas; **Tarefa > Cor automática** volta ao padrão. Uma tarefa crítica mantém a cor escolhida e ganha contorno vermelho.
 - **Arquivo > Visualizar impressão** mostra as páginas. Para PDF, imprima na impressora "Microsoft Print to PDF", ou use `gantt.exe arquivo.gantt /pdf saida.pdf`.
 - **Arquivo > Exportar para HTML** gera um único `.html`, sem dependências, que abre em qualquer navegador com a grade e o gráfico como estão na tela. `Ctrl+roda`, `+`/`-` ou os botões mudam o zoom. Pela linha de comando: `gantt.exe arquivo.gantt /html saida.html`.
 - Exemplo: [examples/subestacao.gantt](examples/subestacao.gantt).

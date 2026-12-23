@@ -2,6 +2,7 @@
 #include "edit.hpp"
 #include "resources.hpp"
 #include "text.hpp"
+#include "version.hpp"
 #include <algorithm>
 
 namespace gantt {
@@ -21,6 +22,8 @@ header p{margin:0}
 .zoom{margin-left:auto;display:flex;gap:4px}
 button{font:inherit;padding:3px 10px;cursor:pointer}
 main{flex:1;display:flex;min-height:0}
+footer{padding:4px 10px;border-top:1px solid #bec1c6;font-size:11px;color:#6e6e6e}
+footer a{color:inherit}
 #g,#c{overflow:scroll;position:relative;overscroll-behavior:none}
 #g{flex:none;max-width:calc(100% - 85px)}
 #c{flex:1;min-width:0}
@@ -51,7 +54,8 @@ svg{display:block}
 #c text{font-size:11px;dominant-baseline:central}
 )css";
 
-// D = tarefas [início, término exclusivo, %, sinais, LB início, LB término, texto ao lado, dica]; L = vínculos
+// D = tarefas [início, término exclusivo, %, sinais, LB início, LB término, texto ao lado, dica
+// e, se a cor foi escolhida, cor e tom da parte concluída]; L = vínculos
 // [predecessora, sucessora, sai do término, chega no início]; O = opções; Z = níveis de zoom em px por dia.
 const char kScript[] = R"js(
 const SUM=1,MS=2,CRIT=4,CYC=8,RH=22;
@@ -123,7 +127,7 @@ function draw(){
  if(O.status!=null)s+=`<path d="M${X(O.status+1)+.5} 0V${H}" stroke="#009650" stroke-width="2" stroke-dasharray="6 4"/>`;
 
  D.forEach((t,i)=>{
-  const y=i*RH,a=x0(t),b=x1(t),f=t[3];
+  const y=i*RH,a=x0(t),b=x1(t),f=t[3],own=t[8],cr=f&CRIT;
   s+=`<g><title>${esc(t[7])}</title>`;
   if(t[4]!=null){
    const u0=X(t[4]),u1=X(t[5]+1),bt=Math.floor(RH*.66),bb=Math.floor(RH*.8);
@@ -131,15 +135,17 @@ function draw(){
    else s+=rect(u0,y+bt,Math.max(1,u1-u0),bb-bt,'#aaa');
   }
   if(f&SUM){
-   const sb=y+top+Math.floor(bh*.45),w=Math.max(3,sb-y-top+2);
-   s+=rect(a,y+top,b-a,sb-y-top,'#1e1e1e')+poly([[a,sb],[a+w,sb],[a,sb+w]],'#1e1e1e')+poly([[b,sb],[b-w,sb],[b,sb+w]],'#1e1e1e');
+   const sb=y+top+Math.floor(bh*.45),w=Math.max(3,sb-y-top+2),k=own||'#1e1e1e';
+   s+=rect(a,y+top,b-a,sb-y-top,k)+poly([[a,sb],[a+w,sb],[a,sb+w]],k)+poly([[b,sb],[b-w,sb],[b,sb+w]],k);
   }else if(f&MS){
-   s+=diam(a,y+(top+bot)/2,msR,f&CRIT?'#de5246':'#1e1e1e');
+   s+=diam(a,y+(top+bot)/2,msR,cr?'#de5246':own||'#1e1e1e');
+   if(own&&cr)s+=diam(a,y+(top+bot)/2,msR-3,own);   // crítica com cor própria: contorno vermelho
   }else{
-   const dark=f&CRIT?'#961e19':'#265296',xd=Math.round((b-a)*t[2]/100),i4=Math.floor(bh/4);
-   s+=rect(a,y+top,b-a,bh,f&CRIT?'#de5246':'#5b8dd6');
+   const dark=own?t[9]:cr?'#961e19':'#265296',xd=Math.round((b-a)*t[2]/100),i4=Math.floor(bh/4);
+   s+=rect(a,y+top,b-a,bh,own||(cr?'#de5246':'#5b8dd6'));
    if(xd>0)s+=rect(a,y+top+i4,xd,bh-2*i4,dark);
-   if(b-a>1)s+=rect(a+.5,y+top+.5,b-a-1,bh-1,'none',` stroke="${f&CYC?'#e67800':dark}"${f&CYC?' stroke-width="2"':''}`);
+   if(own&&cr&&!(f&CYC)&&b-a>6)s+=rect(a+1,y+top+1,b-a-2,bh-2,'none',' stroke="#de5246" stroke-width="2"');
+   else if(b-a>1)s+=rect(a+.5,y+top+.5,b-a-1,bh-1,'none',` stroke="${f&CYC?'#e67800':dark}"${f&CYC?' stroke-width="2"':''}`);
   }
   if(t[6])s+=`<text x="${b+9+(f&MS?msR:0)}" y="${y+RH*(B?.42:.5)}" fill="#141414">${esc(t[6])}</text>`;
   s+='</g>';
@@ -294,7 +300,8 @@ std::string tasksJs(const Project& p, const HtmlOptions& o) {
         if (!ms) tip += L" a " + formatBr(t.displayFinish()) + L" (" + toWString(t.summary ? t.pctCalc : t.pct) + L"%)";
         if (!res.empty()) tip += L"\n" + res;
         s += "[" + num(ms ? t.displayStart() : t.es) + "," + num(ms ? t.displayStart() : t.ef) + "," + num(t.summary ? t.pctCalc : t.pct) + "," + num(flags) + "," +
-             (bl ? num(*t.blStart) + "," + num(*t.blFinish) : std::string("null,null")) + "," + jsString(label) + "," + jsString(tip) + "],\n";
+             (bl ? num(*t.blStart) + "," + num(*t.blFinish) : std::string("null,null")) + "," + jsString(label) + "," + jsString(tip) +
+             (t.color ? "," + jsString(colorText(*t.color)) + "," + jsString(colorText(doneShade(*t.color))) : std::string()) + "],\n";
     }
     return s + "];\n";
 }
@@ -363,7 +370,8 @@ std::string writeHtml(const Project& p, const HtmlOptions& o) {
          "<button id=\"zi\" title=\"Aumentar zoom (Ctrl+roda ou +)\">Zoom +</button></div>\n</header>\n<main>\n"
          "<div id=\"g\" style=\"width:" + num(o.gridWidth) + "px\">";
     s += gridHtml(p, o);
-    s += "</div>\n<div id=\"s\"></div>\n<div id=\"c\" tabindex=\"0\"><div id=\"h\"></div><svg id=\"v\"></svg></div>\n</main>\n<script>\n";
+    s += "</div>\n<div id=\"s\"></div>\n<div id=\"c\" tabindex=\"0\"><div id=\"h\"></div><svg id=\"v\"></svg></div>\n</main>\n"
+         "<footer>" GANTT_CREDIT "<a href=\"" GANTT_URL "\" target=\"_blank\" rel=\"noopener\">" GANTT_URL "</a></footer>\n<script>\n";
     s += tasksJs(p, o) + linksJs(p, o) + optionsJs(p, o);
     s += kScript;
     s += "</script>\n</body>\n</html>\n";

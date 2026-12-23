@@ -75,6 +75,8 @@ Fora do MVP (ver §10):
 | RF-23 | Gerar o PDF pela linha de comando: `gantt.exe arquivo /pdf saida.pdf`. | 0.2 |
 | RF-24 | Exportar para um único arquivo HTML autocontido, com rolagem e zoom como no programa (menu Arquivo e `gantt.exe arquivo /html saida.html`). | 0.3 |
 | RF-25 | Copiar e colar tabelas do Excel na grade: uma coluna de nomes ou várias colunas, por posição ou pelo cabeçalho; copiar linhas para o Excel (§7.4). | 0.3 |
+| RF-26 | Escolher a cor da barra de uma ou várias tarefas (menu Tarefa e barra de ferramentas), salva no arquivo e usada na tela, na impressão e no HTML. | 0.2.1 |
+| RF-27 | Rodapé da impressão e do HTML com o crédito "Gerado no GanttASAP v… - endereço do repositório". | 0.2.1 |
 
 ### 2.3 Requisitos não funcionais
 
@@ -120,6 +122,8 @@ gantt/
 │  │  ├─ resources.hpp/.cpp recursos e atribuições ("Ana;Pedro[50%]")
 │  │  ├─ xml.hpp/.cpp      leitor de XML
 │  │  ├─ mspdi.hpp/.cpp    importação do MSPDI
+│  │  ├─ color.hpp/.cpp    cor das barras e tom da parte concluída
+│  │  ├─ version.hpp       versão e crédito do rodapé
 │  │  ├─ html.hpp/.cpp     exportação HTML
 │  │  └─ clip.hpp/.cpp     copiar e colar tabelas (texto com tabulações)
 │  ├─ win/             camada Win32
@@ -160,6 +164,7 @@ struct Task {
     uint8_t     pct;          // 0..100
     std::optional<Day> blStart, blFinish;   // linha de base
     std::wstring notes;
+    std::optional<Rgb> color; // cor da barra; vazio = automática
     // calculados
     Day es, ef, ls, lf; int32_t totalFloat; bool critical, summary;
 };
@@ -240,6 +245,7 @@ paginas_larg = 1
 Regras:
 - `pred` usa o **uid** da predecessora (não o número da linha), para o arquivo continuar válido quando linhas mudam de lugar. A grade mostra e aceita o número da linha, como o MS Project, e converte.
 - O 9º campo são as notas e o 10º, os recursos: `Ana;Pedro[50%]` (100% não é escrito). A seção opcional `[recursos]` lista um nome por linha e guarda também quem ainda não tem tarefa; nomes usados nas tarefas e ausentes da lista são criados. `;`, `[` e `]` não podem fazer parte do nome.
+- O 11º campo é a cor da barra, `#rrggbb`; vazio é a cor automática.
 - Datas calculadas (início/término) não são salvas: o programa recalcula ao abrir. Só a linha de base guarda datas.
 - Seções desconhecidas e campos extras são preservados ao salvar (compatibilidade futura).
 - Erro de leitura informa arquivo, linha e coluna.
@@ -271,6 +277,7 @@ Regras:
 |---|---|
 | Tarefa normal | barra azul; parte concluída em tom mais escuro |
 | Tarefa crítica | barra vermelha (liga/desliga) |
+| Cor escolhida | substitui o azul, o vermelho ou o preto da barra; se a tarefa é crítica, o contorno fica vermelho. A parte concluída usa um tom mais escuro (mais claro em cores quase pretas) |
 | Resumo | barra preta fina com pontas |
 | Marco | losango preto com a data ao lado |
 | Linha de base | barra cinza fina abaixo da atual |
@@ -298,7 +305,7 @@ Usa só o formato texto (`CF_UNICODETEXT`): linhas separadas por quebra, célula
 1. Calcular a largura da grade (colunas escolhidas) + largura da escala de tempo no intervalo escolhido.
 2. Se "ajustar a N páginas de largura", escalar para caber; senão dividir em faixas horizontais. A grade aparece na primeira faixa de cada linha de páginas.
 3. Dividir as linhas em páginas verticais, repetindo o cabeçalho da escala de tempo em cada página.
-4. Cabeçalho: projeto, cliente, data de status. Rodapé: "Página X de Y" e legenda.
+4. Cabeçalho: projeto, cliente, data de status. Rodapé: legenda e "Página X de Y"; na segunda linha, o crédito do programa (`core/version.hpp`) e a data.
 
 ### 8.3 PDF
 Imprimir na "Microsoft Print to PDF", que vem no Windows 11. A linha de comando `gantt.exe arquivo /pdf saida.pdf` usa a mesma impressora sem abrir janelas; o CI a usa para conferir as cores.
@@ -379,6 +386,7 @@ Referências: [MPXJ](https://www.github.com/joniles/mpxj), [código do MPXJ 16.1
 |---|---|
 | 0.1 MVP | RF-01 a RF-15. Núcleo + testes, grade, gráfico, impressão e prévia. |
 | 0.2 | Importar MSPDI (RF-16), responsáveis (RF-21), dependências com resumos (RF-22), correção do PDF. |
+| 0.2.1 | Cor das tarefas (RF-26), rodapé com crédito (RF-27). |
 | 0.3 | Exportar HTML (RF-24), copiar e colar do Excel (RF-25), exportar MSPDI (RF-17), recarregar ao mudar no disco (RF-18), logotipo no cabeçalho, colunas personalizadas, exportar PNG/SVG. |
 | Futuro | Calendário de dias úteis e feriados, custos, arrastar barras. |
 

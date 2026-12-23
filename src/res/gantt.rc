@@ -47,6 +47,9 @@ BEGIN
         MENUITEM "Mover para &cima\tAlt+Shift+↑",  ID_TASK_UP
         MENUITEM "Mover para &baixo\tAlt+Shift+↓", ID_TASK_DOWN
         MENUITEM SEPARATOR
+        MENUITEM "C&or da barra...",               ID_TASK_COLOR
+        MENUITEM "Cor au&tomática",                ID_TASK_AUTOCOLOR
+        MENUITEM SEPARATOR
         MENUITEM "In&formações da tarefa...\tShift+F2", ID_TASK_INFO
         MENUITEM "Ir para a &barra\tCtrl+Shift+F5",  ID_TASK_GOTO
     END
@@ -213,8 +216,8 @@ BEGIN
 END
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 0,2,0,0
-PRODUCTVERSION 0,2,0,0
+FILEVERSION 0,2,1,0
+PRODUCTVERSION 0,2,1,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -223,9 +226,9 @@ BEGIN
         BLOCK "041604B0"
         BEGIN
             VALUE "FileDescription", "GanttASAP - cronogramas e gráficos de Gantt"
-            VALUE "FileVersion", "0.2.0"
+            VALUE "FileVersion", "0.2.1"
             VALUE "ProductName", "GanttASAP"
-            VALUE "ProductVersion", "0.2.0"
+            VALUE "ProductVersion", "0.2.1"
             VALUE "LegalCopyright", "Licença MIT"
         END
     END

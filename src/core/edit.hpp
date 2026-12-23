@@ -18,6 +18,8 @@ bool canOutdent(const Project& p, int first, int last);
 bool outdent(Project& p, int first, int last);
 void setBaseline(Project& p);         // copia início/término calculados para a linha de base
 void clearBaseline(Project& p);
+// Cor da barra nas linhas [first, last]; vazio volta à automática. false se nada mudou.
+bool setColor(Project& p, int first, int last, std::optional<Rgb> color);
 
 bool isReadOnly(const Project& p, int row, Col c);
 std::wstring cellText(const Project& p, int row, Col c);

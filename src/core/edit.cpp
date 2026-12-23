@@ -104,6 +104,14 @@ void clearBaseline(Project& p) {
     for (auto& t : p.tasks) { t.blStart.reset(); t.blFinish.reset(); }
 }
 
+bool setColor(Project& p, int first, int last, std::optional<Rgb> color) {
+    bool any = false;
+    last = std::min(last, static_cast<int>(p.tasks.size()) - 1);
+    for (int i = std::max(first, 0); i <= last; ++i)
+        if (p.tasks[i].color != color) { p.tasks[i].color = color; any = true; }
+    return any;
+}
+
 bool isReadOnly(const Project& p, int row, Col c) {
     const Task& t = p.tasks[row];
     switch (c) {

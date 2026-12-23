@@ -264,6 +264,27 @@ TEST_CASE("arquivo: ida e volta estável") {
     Project s; CHECK(readGantt("\xEF\xBB\xBF" + a, s, e) && s.tasks.size() == 7);
 }
 
+TEST_CASE("cores: texto, arquivo e várias tarefas") {
+    Rgb c = 0;
+    CHECK(parseColor(L"#1E90fF", c) && c == 0x1E90FF && colorText(c) == L"#1e90ff");
+    for (const wchar_t* bad : { L"", L"1e90ff", L"#1e90f", L"#1e90fg", L"#1e90ff0" }) CHECK(!parseColor(bad, c));
+    CHECK(doneShade(0xC86432) == 0x783C1E);
+    CHECK(doneShade(0x000000) > 0);                  // no preto, a parte concluída precisa aparecer
+
+    Project p; ParseError e;
+    REQUIRE(readGantt(kExemplo, p, e));
+    CHECK(setColor(p, 1, 2, 0x1E90FF) && !setColor(p, 1, 2, 0x1E90FF));
+    p.tasks[2].extra = { L"campo futuro" };
+    std::string a = writeGantt(p, false);
+    Project q;
+    REQUIRE(readGantt(a, q, e));
+    CHECK(q.tasks[1].color == 0x1E90FFu && q.tasks[2].color == 0x1E90FFu && !q.tasks[0].color && !q.tasks[3].color);
+    CHECK(q.tasks[2].extra == p.tasks[2].extra);
+    CHECK(writeGantt(q, false) == a);
+    CHECK(setColor(q, 0, 99, std::nullopt) && !q.tasks[1].color);
+    CHECK(!readGantt("[tarefas]\n1|A|1||||||||azul\n", p, e) && e.line == 2 && e.column == 14);
+}
+
 TEST_CASE("arquivo: erros com linha e coluna") {
     Project p; ParseError e;
     CHECK(!readGantt("[tarefas]\n1 | A | x\n", p, e) && e.line == 2 && e.column == 9);
